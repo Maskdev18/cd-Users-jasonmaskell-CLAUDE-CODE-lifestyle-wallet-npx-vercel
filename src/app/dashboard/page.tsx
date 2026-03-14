@@ -792,7 +792,8 @@ export default function DashboardPage() {
             </button>
             <div className="flex items-center gap-2">
               <button className="text-gray-600 text-sm font-medium">Help</button>
-              <button className="w-9 h-9 flex items-center justify-center rounded-full bg-white shadow-card">
+              <button onClick={() => router.push('/profile')}
+                className="w-9 h-9 flex items-center justify-center rounded-full bg-white shadow-card">
                 <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
                   <circle cx="9" cy="7" r="3" stroke="#1A1A1A" strokeWidth="1.5"/>
                   <path d="M3 16c0-3.314 2.686-6 6-6s6 2.686 6 6" stroke="#1A1A1A" strokeWidth="1.5" strokeLinecap="round"/>
