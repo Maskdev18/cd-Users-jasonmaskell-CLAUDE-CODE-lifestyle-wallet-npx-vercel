@@ -317,7 +317,7 @@ function RegisterView({ onBack }: { onBack: () => void }) {
 
 /* ─── Shared components ─────────────────────────────────────────────────────── */
 
-export function LifeStyleLogo({ small = false }: { small?: boolean }) {
+function LifeStyleLogo({ small = false }: { small?: boolean }) {
   return (
     <span
       className={`font-bold text-brand-500 ${small ? 'text-2xl' : 'text-[2.6rem]'}`}

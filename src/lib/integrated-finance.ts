@@ -125,7 +125,7 @@ async function ifFetch<T>(
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export type IFCurrency = 'GBP' | 'EUR';
+export type IFCurrency = 'GBP' | 'EUR' | 'USD';
 
 export interface IFClient {
   id:        string;
