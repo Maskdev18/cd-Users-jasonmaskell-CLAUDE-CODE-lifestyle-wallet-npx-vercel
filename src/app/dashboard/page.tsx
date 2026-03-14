@@ -1,0 +1,1121 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import toast from 'react-hot-toast';
+import type { WalletUser, Transaction, Currency } from '@/types/wallet';
+
+// ─── Utility ──────────────────────────────────────────────────────────────────
+
+const MOCK_TRANSACTIONS: Transaction[] = [
+  { id: '1', walletUserId: 'u1', reference: 'TX001', type: 'payment',     description: 'The Coffee Lounge', amount: 4599,  currency: 'GBP', status: 'completed', createdAt: new Date(Date.now() - 3600000).toISOString(),   loyaltyPointsEarned: 45 },
+  { id: '2', walletUserId: 'u1', reference: 'TX002', type: 'deposit',      description: 'Salary Deposit',    amount: 20000, currency: 'EUR', status: 'completed', createdAt: new Date(Date.now() - 86400000).toISOString(),  loyaltyPointsEarned: 0 },
+  { id: '3', walletUserId: 'u1', reference: 'TX003', type: 'payment',     description: 'StyleHub Boutique',  amount: 3250,  currency: 'GBP', status: 'completed', createdAt: new Date(Date.now() - 172800000).toISOString(), loyaltyPointsEarned: 32 },
+  { id: '4', walletUserId: 'u1', reference: 'TX004', type: 'transfer_in', description: 'USD Freelance Pay', amount: 85000, currency: 'USD', status: 'completed', createdAt: new Date(Date.now() - 259200000).toISOString(),  loyaltyPointsEarned: 0 },
+];
+
+const FX: Record<string, Record<string, number>> = {
+  GBP: { EUR: 1.17, USD: 1.27 },
+  EUR: { GBP: 0.855, USD: 1.085 },
+  USD: { GBP: 0.787, EUR: 0.922 },
+};
+
+const SYM: Record<string, string> = { GBP: '£', EUR: '€', USD: '$' };
+const FLAG: Record<string, string> = { GBP: '🇬🇧', EUR: '🇪🇺', USD: '🇺🇸' };
+
+function sym(c: string) { return SYM[c] ?? c; }
+function fmt(n: number) { return n.toFixed(2); }
+
+function isIncoming(type: Transaction['type']) {
+  return ['deposit', 'transfer_in', 'refund'].includes(type);
+}
+function fmtAmt(tx: Transaction) {
+  const sign = isIncoming(tx.type) ? '+' : '-';
+  return `${sign}${sym(tx.currency)}${(tx.amount / 100).toFixed(2)}`;
+}
+function fmtDate(iso: string) {
+  const d = new Date(iso);
+  const diffH = Math.floor((Date.now() - d.getTime()) / 3600000);
+  if (diffH < 1)  return 'Just now';
+  if (diffH < 24) return `${diffH}h ago`;
+  if (diffH < 48) return 'Yesterday';
+  return d.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+type Balances = { GBP: number; EUR: number; USD: number };
+type MenuInfo = { currency: string };
+type ActiveSheet =
+  | { type: 'menu'; currency: string }
+  | { type: 'moveMoney'; currency: string }
+  | { type: 'statements'; currency: string }
+  | { type: 'accountDetails'; currency: string }
+  | { type: 'manageAccount'; currency: string }
+  | { type: 'scheduled'; currency: string }
+  | { type: 'fees'; currency: string };
+
+// ─── Bottom Sheet Wrapper ─────────────────────────────────────────────────────
+
+function Sheet({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col justify-end" style={{ background: 'rgba(0,0,0,0.55)' }} onClick={onClose}>
+      <div className="bg-white rounded-t-3xl max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// ─── Currency Menu ─────────────────────────────────────────────────────────────
+
+function CurrencyMenu({
+  currency, balances, onAction, onClose,
+}: {
+  currency: string;
+  balances: Balances;
+  onAction: (action: ActiveSheet['type']) => void;
+  onClose: () => void;
+}) {
+  const bal = (balances as any)[currency] as number;
+  const items = [
+    { label: 'Move Money',            action: 'moveMoney',       bg: '#EDE9FE', color: '#7C3AED',
+      icon: <path d="M3 7h14M3 7l3-3M3 7l3 3M17 13H3M17 13l-3-3M17 13l-3 3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/> },
+    { label: 'Statements',            action: 'statements',      bg: '#DBEAFE', color: '#3B82F6',
+      icon: <><rect x="4" y="2" width="12" height="16" rx="2" stroke="currentColor" strokeWidth="1.5"/><path d="M7 7h6M7 10h6M7 13h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></> },
+    { label: 'Share Account Details', action: 'accountDetails',  bg: '#DCFCE7', color: '#16A34A',
+      icon: <><circle cx="15" cy="4" r="2" stroke="currentColor" strokeWidth="1.5"/><circle cx="15" cy="16" r="2" stroke="currentColor" strokeWidth="1.5"/><circle cx="5" cy="10" r="2" stroke="currentColor" strokeWidth="1.5"/><path d="M7 9l6-4M7 11l6 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></> },
+    { label: 'Manage Account',        action: 'manageAccount',   bg: '#F3E8FF', color: '#9333EA',
+      icon: <><circle cx="10" cy="10" r="2.5" stroke="currentColor" strokeWidth="1.5"/><path d="M10 3v1.5M10 15.5V17M3 10h1.5M15.5 10H17M5.05 5.05l1.06 1.06M13.9 13.9l1.05 1.05M5.05 14.95l1.06-1.06M13.9 6.1l1.05-1.05" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></> },
+    { label: 'Scheduled Payments',    action: 'scheduled',       bg: '#FEE2E2', color: '#EF4444',
+      icon: <><rect x="3" y="4" width="14" height="13" rx="2" stroke="currentColor" strokeWidth="1.5"/><path d="M3 8h14M7 2v3M13 2v3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></> },
+    { label: 'Fees',                  action: 'fees',            bg: '#FEF3C7', color: '#D97706',
+      icon: <><circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.5"/><path d="M10 6.5v1M10 12.5v1M8 8.5a2 2 0 114 0c0 1.5-2 2-2 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></> },
+  ] as const;
+
+  return (
+    <Sheet onClose={onClose}>
+      <div className="p-6 pb-10">
+        <div className="flex items-center justify-between mb-5">
+          <div>
+            <p className="text-2xl font-bold text-gray-900">{sym(currency)}{fmt(bal)}</p>
+            <p className="text-gray-400 text-sm mt-0.5">{currency} Account</p>
+          </div>
+          <span className="text-2xl">{FLAG[currency]}</span>
+        </div>
+        <div className="space-y-0.5">
+          {items.map(item => (
+            <button key={item.label}
+              className="w-full flex items-center gap-3 p-3 rounded-xl text-left transition-colors active:bg-gray-50"
+              onClick={() => onAction(item.action as ActiveSheet['type'])}>
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+                style={{ background: item.bg, color: item.color }}>
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none">{item.icon}</svg>
+              </div>
+              <span className="text-gray-900 font-medium text-sm">{item.label}</span>
+              <svg className="ml-auto text-gray-300" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path d="M6 3l5 5-5 5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+            </button>
+          ))}
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+// ─── Move Money (FX Exchange) ─────────────────────────────────────────────────
+
+function MoveMoney({
+  fromCurrency, balances, onExchange, onClose,
+}: {
+  fromCurrency: string;
+  balances: Balances;
+  onExchange: (from: string, to: string, amount: number) => void;
+  onClose: () => void;
+}) {
+  const others = Object.keys(balances).filter(c => c !== fromCurrency);
+  const [toCurrency, setTo] = useState(others[0]);
+  const [rawAmt, setRawAmt] = useState('');
+  const [step, setStep] = useState<'input' | 'confirm' | 'done'>('input');
+
+  const fromBal = (balances as any)[fromCurrency] as number;
+  const rate = FX[fromCurrency]?.[toCurrency] ?? 1;
+  const amount = parseFloat(rawAmt) || 0;
+  const converted = amount * rate;
+  const insufficient = amount > fromBal;
+
+  function confirm() {
+    if (amount <= 0 || insufficient) return;
+    setStep('confirm');
+  }
+  function execute() {
+    onExchange(fromCurrency, toCurrency, amount);
+    setStep('done');
+  }
+
+  if (step === 'done') return (
+    <Sheet onClose={onClose}>
+      <div className="p-6 pb-10 text-center">
+        <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4">
+          <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+            <path d="M7 16l6 6 12-12" stroke="#16A34A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+          </svg>
+        </div>
+        <h2 className="text-xl font-bold text-gray-900 mb-1">Exchange Complete</h2>
+        <p className="text-gray-500 text-sm mb-2">
+          {sym(fromCurrency)}{fmt(amount)} → {sym(toCurrency)}{fmt(converted)}
+        </p>
+        <p className="text-xs text-gray-400 mb-6">Rate: 1 {fromCurrency} = {rate} {toCurrency}</p>
+        <button className="w-full py-3 rounded-xl bg-gray-900 text-white font-semibold" onClick={onClose}>Done</button>
+      </div>
+    </Sheet>
+  );
+
+  if (step === 'confirm') return (
+    <Sheet onClose={onClose}>
+      <div className="p-6 pb-10">
+        <button className="flex items-center gap-1.5 text-gray-500 text-sm mb-5" onClick={() => setStep('input')}>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M10 3L5 8l5 5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg>
+          Back
+        </button>
+        <h2 className="text-xl font-bold text-gray-900 mb-5">Confirm Exchange</h2>
+        <div className="bg-gray-50 rounded-2xl p-4 mb-4 space-y-3">
+          <div className="flex justify-between text-sm">
+            <span className="text-gray-500">You send</span>
+            <span className="font-semibold text-gray-900">{sym(fromCurrency)}{fmt(amount)}</span>
+          </div>
+          <div className="flex justify-between text-sm">
+            <span className="text-gray-500">You receive</span>
+            <span className="font-semibold text-green-600">{sym(toCurrency)}{fmt(converted)}</span>
+          </div>
+          <div className="flex justify-between text-sm">
+            <span className="text-gray-500">Exchange rate</span>
+            <span className="font-medium text-gray-700">1 {fromCurrency} = {rate} {toCurrency}</span>
+          </div>
+          <div className="flex justify-between text-sm">
+            <span className="text-gray-500">Fee</span>
+            <span className="font-medium text-green-600">Free</span>
+          </div>
+        </div>
+        <button className="w-full py-3.5 rounded-xl font-semibold text-white mb-2"
+          style={{ background: '#7C3AED' }} onClick={execute}>
+          Confirm Exchange
+        </button>
+        <button className="w-full py-3.5 rounded-xl font-semibold text-gray-700 border border-gray-200" onClick={onClose}>Cancel</button>
+      </div>
+    </Sheet>
+  );
+
+  return (
+    <Sheet onClose={onClose}>
+      <div className="p-6 pb-10">
+        <h2 className="text-xl font-bold text-gray-900 mb-1">Move Money</h2>
+        <p className="text-gray-400 text-sm mb-5">Exchange between your accounts</p>
+
+        {/* From */}
+        <div className="bg-gray-50 rounded-2xl p-4 mb-3">
+          <p className="text-xs text-gray-400 mb-2">From</p>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="text-xl">{FLAG[fromCurrency]}</span>
+              <div>
+                <p className="font-semibold text-gray-900">{fromCurrency}</p>
+                <p className="text-xs text-gray-400">Balance: {sym(fromCurrency)}{fmt(fromBal)}</p>
+              </div>
+            </div>
+            <input
+              type="number"
+              placeholder="0.00"
+              value={rawAmt}
+              onChange={e => setRawAmt(e.target.value)}
+              className="text-right text-2xl font-bold text-gray-900 bg-transparent w-32 outline-none"
+            />
+          </div>
+          {insufficient && <p className="text-red-500 text-xs mt-2">Insufficient balance</p>}
+        </div>
+
+        {/* Swap arrow */}
+        <div className="flex justify-center mb-3">
+          <div className="w-8 h-8 rounded-full bg-white shadow flex items-center justify-center border border-gray-100">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <path d="M8 3v10M4 9l4 4 4-4" stroke="#7C3AED" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+          </div>
+        </div>
+
+        {/* To */}
+        <div className="bg-gray-50 rounded-2xl p-4 mb-5">
+          <p className="text-xs text-gray-400 mb-2">To</p>
+          <div className="flex items-center justify-between">
+            <div className="flex gap-2">
+              {others.map(c => (
+                <button key={c}
+                  onClick={() => setTo(c)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-semibold border-2 transition-all ${toCurrency === c ? 'border-purple-500 bg-purple-50 text-purple-700' : 'border-gray-200 text-gray-600'}`}>
+                  {FLAG[c]} {c}
+                </button>
+              ))}
+            </div>
+            <div className="text-right">
+              <p className="text-2xl font-bold text-green-600">{amount > 0 ? fmt(converted) : '0.00'}</p>
+              <p className="text-xs text-gray-400">{sym(toCurrency)}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Rate */}
+        {amount > 0 && (
+          <div className="flex items-center justify-between text-xs text-gray-400 mb-5 px-1">
+            <span>Rate: 1 {fromCurrency} = {rate} {toCurrency}</span>
+            <span className="text-green-600 font-medium">No fees</span>
+          </div>
+        )}
+
+        {/* Quick amounts */}
+        <div className="flex gap-2 mb-5">
+          {[50, 100, 250, 500].map(n => (
+            <button key={n}
+              onClick={() => setRawAmt(String(Math.min(n, fromBal)))}
+              className="flex-1 py-2 rounded-xl bg-gray-100 text-gray-700 text-sm font-medium active:bg-gray-200">
+              {sym(fromCurrency)}{n}
+            </button>
+          ))}
+        </div>
+
+        <button
+          className="w-full py-3.5 rounded-xl font-semibold text-white disabled:opacity-40"
+          style={{ background: '#7C3AED' }}
+          disabled={amount <= 0 || insufficient}
+          onClick={confirm}>
+          Review Exchange
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+// ─── Statements ────────────────────────────────────────────────────────────────
+
+function Statements({
+  currency, transactions, onClose,
+}: {
+  currency: string;
+  transactions: Transaction[];
+  onClose: () => void;
+}) {
+  const filtered = transactions.filter(tx => tx.currency === currency);
+  return (
+    <Sheet onClose={onClose}>
+      <div className="p-6 pb-10">
+        <div className="flex items-center gap-3 mb-5">
+          <span className="text-2xl">{FLAG[currency]}</span>
+          <div>
+            <h2 className="text-xl font-bold text-gray-900">{currency} Statements</h2>
+            <p className="text-gray-400 text-sm">{filtered.length} transaction{filtered.length !== 1 ? 's' : ''}</p>
+          </div>
+          <button className="ml-auto w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 text-lg" onClick={onClose}>×</button>
+        </div>
+
+        {/* Month filter chips */}
+        <div className="flex gap-2 mb-4 overflow-x-auto pb-1">
+          {['Mar 2026', 'Feb 2026', 'Jan 2026'].map((m, i) => (
+            <button key={m} className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap ${i === 0 ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600'}`}>{m}</button>
+          ))}
+        </div>
+
+        {filtered.length === 0 ? (
+          <div className="text-center py-12">
+            <p className="text-gray-400 text-sm">No {currency} transactions yet</p>
+          </div>
+        ) : (
+          <div className="space-y-1">
+            {filtered.map(tx => (
+              <div key={tx.id} className="flex items-center gap-3 p-3 rounded-xl hover:bg-gray-50">
+                <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${isIncoming(tx.type) ? 'bg-green-100' : 'bg-orange-100'}`}>
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                    {isIncoming(tx.type)
+                      ? <path d="M8 2v12M2 8l6 6 6-6" stroke="#22C55E" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                      : <path d="M8 14V2M2 8l6-6 6 6" stroke="#F5A623" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                    }
+                  </svg>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-gray-900 truncate">{tx.description}</p>
+                  <p className="text-xs text-gray-400">{fmtDate(tx.createdAt)}</p>
+                </div>
+                <div className="text-right">
+                  <p className={`text-sm font-semibold ${isIncoming(tx.type) ? 'text-green-600' : 'text-red-500'}`}>{fmtAmt(tx)}</p>
+                  <p className="text-[10px] text-gray-400 capitalize">{tx.status}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <button className="w-full mt-5 py-3 rounded-xl border border-gray-200 text-gray-700 font-medium text-sm flex items-center justify-center gap-2">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M8 3l5 5-5 5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+          Download PDF Statement
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+// ─── Account Details ──────────────────────────────────────────────────────────
+
+function AccountDetails({ currency, onClose }: { currency: string; onClose: () => void }) {
+  const details: Record<string, { label: string; value: string }[]> = {
+    GBP: [
+      { label: 'Account Name',  value: 'Jason Maskell' },
+      { label: 'Sort Code',     value: '20-47-91' },
+      { label: 'Account No.',   value: '83741294' },
+      { label: 'Bank',          value: 'Lifestyle Financial Ltd' },
+      { label: 'IBAN',          value: 'GB29LIFX20479183741294' },
+      { label: 'SWIFT / BIC',   value: 'LIFXGB2L' },
+    ],
+    EUR: [
+      { label: 'Account Name',  value: 'Jason Maskell' },
+      { label: 'IBAN',          value: 'DE89370400440532013000' },
+      { label: 'SWIFT / BIC',   value: 'LIFXDE2F' },
+      { label: 'Bank',          value: 'Lifestyle Financial Ltd' },
+      { label: 'Reference',     value: 'LIFESTYLEEUR' },
+    ],
+    USD: [
+      { label: 'Account Name',  value: 'Jason Maskell' },
+      { label: 'Routing No.',   value: '026009593' },
+      { label: 'Account No.',   value: '8374129401' },
+      { label: 'Bank',          value: 'Lifestyle Financial Ltd' },
+      { label: 'SWIFT / BIC',   value: 'LIFXUS33' },
+      { label: 'Reference',     value: 'LIFESTYLEUSD' },
+    ],
+  };
+  const rows = details[currency] ?? [];
+
+  return (
+    <Sheet onClose={onClose}>
+      <div className="p-6 pb-10">
+        <div className="flex items-center gap-3 mb-5">
+          <span className="text-2xl">{FLAG[currency]}</span>
+          <div>
+            <h2 className="text-xl font-bold text-gray-900">{currency} Account Details</h2>
+            <p className="text-gray-400 text-sm">Share to receive payments</p>
+          </div>
+          <button className="ml-auto w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 text-lg" onClick={onClose}>×</button>
+        </div>
+
+        <div className="bg-gray-50 rounded-2xl p-4 mb-4 space-y-3">
+          {rows.map(r => (
+            <div key={r.label} className="flex items-center justify-between">
+              <span className="text-xs text-gray-400 w-32">{r.label}</span>
+              <div className="flex items-center gap-2 flex-1 justify-end">
+                <span className="text-sm font-semibold text-gray-900 text-right">{r.value}</span>
+                <button
+                  className="text-gray-300 active:text-brand-500"
+                  onClick={() => { navigator.clipboard.writeText(r.value); toast.success(`${r.label} copied`); }}>
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                    <rect x="5" y="5" width="8" height="9" rx="1.5" stroke="currentColor" strokeWidth="1.3"/>
+                    <path d="M3 11V3.5A1.5 1.5 0 014.5 2H11" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <button
+          className="w-full py-3.5 rounded-xl font-semibold text-white mb-2"
+          style={{ background: '#16A34A' }}
+          onClick={() => {
+            const text = rows.map(r => `${r.label}: ${r.value}`).join('\n');
+            navigator.clipboard.writeText(text);
+            toast.success('All details copied');
+          }}>
+          Copy All Details
+        </button>
+        <button className="w-full py-3 rounded-xl border border-gray-200 text-gray-700 font-medium text-sm">
+          Share via Message
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+// ─── Manage Account ───────────────────────────────────────────────────────────
+
+function ManageAccount({ currency, onClose }: { currency: string; onClose: () => void }) {
+  const [frozen, setFrozen] = useState(false);
+  const [notifs, setNotifs] = useState(true);
+  const [limit, setLimit] = useState('5000');
+
+  return (
+    <Sheet onClose={onClose}>
+      <div className="p-6 pb-10">
+        <div className="flex items-center gap-3 mb-5">
+          <span className="text-2xl">{FLAG[currency]}</span>
+          <div>
+            <h2 className="text-xl font-bold text-gray-900">Manage {currency} Account</h2>
+          </div>
+          <button className="ml-auto w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 text-lg" onClick={onClose}>×</button>
+        </div>
+
+        {/* Freeze toggle */}
+        <div className={`rounded-2xl p-4 mb-3 border-2 transition-colors ${frozen ? 'border-blue-400 bg-blue-50' : 'bg-gray-50 border-transparent'}`}>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${frozen ? 'bg-blue-100' : 'bg-gray-100'}`}>
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                  <path d="M10 2v16M2 10h16M4.93 4.93l10.14 10.14M15.07 4.93L4.93 15.07" stroke={frozen ? '#3B82F6' : '#9CA3AF'} strokeWidth="1.5" strokeLinecap="round"/>
+                </svg>
+              </div>
+              <div>
+                <p className="font-semibold text-gray-900 text-sm">{frozen ? 'Account Frozen' : 'Freeze Account'}</p>
+                <p className="text-xs text-gray-400">{frozen ? 'Tap to unfreeze' : 'Temporarily block all activity'}</p>
+              </div>
+            </div>
+            <button
+              onClick={() => { setFrozen(f => !f); toast(frozen ? 'Account unfrozen' : 'Account frozen'); }}
+              className={`w-12 h-6 rounded-full transition-colors relative ${frozen ? 'bg-blue-500' : 'bg-gray-300'}`}>
+              <div className={`w-5 h-5 bg-white rounded-full shadow absolute top-0.5 transition-transform ${frozen ? 'translate-x-6' : 'translate-x-0.5'}`} />
+            </button>
+          </div>
+        </div>
+
+        {/* Daily limit */}
+        <div className="bg-gray-50 rounded-2xl p-4 mb-3">
+          <p className="text-sm font-semibold text-gray-900 mb-2">Daily Spending Limit</p>
+          <div className="flex items-center gap-2">
+            <span className="text-gray-500 font-medium">{sym(currency)}</span>
+            <input
+              type="number"
+              value={limit}
+              onChange={e => setLimit(e.target.value)}
+              className="flex-1 text-lg font-bold text-gray-900 bg-transparent outline-none"
+            />
+            <button
+              className="px-3 py-1.5 rounded-lg bg-gray-900 text-white text-xs font-semibold"
+              onClick={() => toast.success(`Daily limit set to ${sym(currency)}${limit}`)}>
+              Save
+            </button>
+          </div>
+          <p className="text-xs text-gray-400 mt-1">Current limit: {sym(currency)}5,000 / day</p>
+        </div>
+
+        {/* Notifications */}
+        <div className="bg-gray-50 rounded-2xl p-4 mb-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-semibold text-gray-900 text-sm">Transaction Alerts</p>
+              <p className="text-xs text-gray-400">Get notified on every payment</p>
+            </div>
+            <button
+              onClick={() => setNotifs(n => !n)}
+              className={`w-12 h-6 rounded-full transition-colors relative ${notifs ? 'bg-green-500' : 'bg-gray-300'}`}>
+              <div className={`w-5 h-5 bg-white rounded-full shadow absolute top-0.5 transition-transform ${notifs ? 'translate-x-6' : 'translate-x-0.5'}`} />
+            </button>
+          </div>
+        </div>
+
+        {/* Close account */}
+        <button className="w-full py-3 rounded-xl border border-red-200 text-red-500 font-medium text-sm mt-2">
+          Close {currency} Account
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+// ─── Scheduled Payments ───────────────────────────────────────────────────────
+
+function ScheduledPayments({ currency, onClose }: { currency: string; onClose: () => void }) {
+  const scheduled = [
+    { id: 's1', name: 'Netflix', amount: 1599, freq: 'Monthly', next: 'Apr 1', logo: '🎬' },
+    { id: 's2', name: 'Spotify', amount: 999,  freq: 'Monthly', next: 'Mar 28', logo: '🎵' },
+    { id: 's3', name: 'Gym Membership', amount: 4500, freq: 'Monthly', next: 'Apr 5', logo: '🏋️' },
+  ].filter(() => currency === 'GBP'); // Only GBP has scheduled payments in demo
+
+  return (
+    <Sheet onClose={onClose}>
+      <div className="p-6 pb-10">
+        <div className="flex items-center gap-3 mb-5">
+          <span className="text-2xl">{FLAG[currency]}</span>
+          <div>
+            <h2 className="text-xl font-bold text-gray-900">Scheduled Payments</h2>
+            <p className="text-gray-400 text-sm">{currency} account</p>
+          </div>
+          <button className="ml-auto w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 text-lg" onClick={onClose}>×</button>
+        </div>
+
+        {scheduled.length === 0 ? (
+          <div className="text-center py-12">
+            <div className="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-3">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <rect x="3" y="4" width="18" height="17" rx="2" stroke="#9CA3AF" strokeWidth="1.5"/>
+                <path d="M3 9h18M8 2v3M16 2v3" stroke="#9CA3AF" strokeWidth="1.5" strokeLinecap="round"/>
+              </svg>
+            </div>
+            <p className="text-gray-400 text-sm">No scheduled payments for {currency}</p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {scheduled.map(s => (
+              <div key={s.id} className="flex items-center gap-3 bg-gray-50 rounded-2xl p-3.5">
+                <span className="text-2xl">{s.logo}</span>
+                <div className="flex-1">
+                  <p className="font-semibold text-gray-900 text-sm">{s.name}</p>
+                  <p className="text-xs text-gray-400">{s.freq} · Next: {s.next}</p>
+                </div>
+                <div className="text-right">
+                  <p className="font-bold text-gray-900 text-sm">{sym(currency)}{(s.amount / 100).toFixed(2)}</p>
+                  <button className="text-red-400 text-xs mt-0.5" onClick={() => toast('Cancelled')}>Cancel</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <button className="w-full mt-5 py-3.5 rounded-xl font-semibold text-white" style={{ background: '#EF4444' }}>
+          + Set Up New Scheduled Payment
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+// ─── Fees ─────────────────────────────────────────────────────────────────────
+
+function FeesSheet({ currency, onClose }: { currency: string; onClose: () => void }) {
+  const feeRows = [
+    { label: 'Account maintenance', value: 'Free' },
+    { label: `${currency} payments`, value: 'Free' },
+    { label: 'Currency exchange', value: 'Free' },
+    { label: 'Incoming transfers', value: 'Free' },
+    { label: 'Outgoing international', value: '0.5% (min £1)' },
+    { label: 'ATM withdrawals (UK)', value: currency === 'GBP' ? 'Free up to £300/mo' : '1%' },
+    { label: 'Card replacement', value: 'Free' },
+  ] as { label: string; value: string }[];
+
+  return (
+    <Sheet onClose={onClose}>
+      <div className="p-6 pb-10">
+        <div className="flex items-center gap-3 mb-5">
+          <span className="text-2xl">{FLAG[currency]}</span>
+          <div>
+            <h2 className="text-xl font-bold text-gray-900">{currency} Fees</h2>
+            <p className="text-gray-400 text-sm">Transparent pricing</p>
+          </div>
+          <button className="ml-auto w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 text-lg" onClick={onClose}>×</button>
+        </div>
+
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4 flex gap-2">
+          <span className="text-amber-500 text-lg">✓</span>
+          <p className="text-amber-800 text-xs">Most transactions with Lifestyle are completely free. We only charge for a few specific services.</p>
+        </div>
+
+        <div className="space-y-0.5">
+          {feeRows.map(r => (
+            <div key={r.label} className="flex items-center justify-between p-3.5 rounded-xl hover:bg-gray-50">
+              <span className="text-sm text-gray-600">{r.label}</span>
+              <span className={`text-sm font-semibold ${r.value === 'Free' ? 'text-green-600' : 'text-gray-900'}`}>{r.value}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+// ─── QR Scanner Modal ─────────────────────────────────────────────────────────
+
+function QrScanModal({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col justify-end" style={{ background: 'rgba(0,0,0,0.7)' }}>
+      <div className="bg-white rounded-t-3xl p-6 pb-8">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+              <rect x="2" y="2" width="6" height="6" rx="1" stroke="#1A1A1A" strokeWidth="1.5"/>
+              <rect x="12" y="2" width="6" height="6" rx="1" stroke="#1A1A1A" strokeWidth="1.5"/>
+              <rect x="2" y="12" width="6" height="6" rx="1" stroke="#1A1A1A" strokeWidth="1.5"/>
+              <path d="M12 12h2v2h-2zM16 12v2M14 16h2v2h2" stroke="#1A1A1A" strokeWidth="1.5" strokeLinecap="round"/>
+            </svg>
+            <span className="font-semibold text-gray-900">Scan QR Code</span>
+          </div>
+          <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 text-gray-600 text-lg">×</button>
+        </div>
+        <div className="border-2 border-dashed border-gray-300 rounded-xl h-20 mb-4" />
+        <button className="w-full py-3 rounded-xl bg-gray-900 text-white font-semibold flex items-center justify-center gap-2 mb-3">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+            <circle cx="9" cy="9" r="3.5" stroke="white" strokeWidth="1.5"/>
+            <path d="M9 2v1M9 15v1M2 9h1M15 9h1" stroke="white" strokeWidth="1.5" strokeLinecap="round"/>
+          </svg>
+          Start Camera
+        </button>
+        <button className="w-full py-3 rounded-xl border border-gray-200 text-gray-700 font-semibold mb-3">Demo Scan (Test Payment)</button>
+        <p className="text-center text-xs text-gray-400">Point your camera at a payment QR code to scan</p>
+      </div>
+    </div>
+  );
+}
+
+// ─── Dashboard ────────────────────────────────────────────────────────────────
+
+export default function DashboardPage() {
+  const router = useRouter();
+  const [user, setUser]       = useState<WalletUser | null>(null);
+  const [transactions, setTx] = useState<Transaction[]>(MOCK_TRANSACTIONS);
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setTab]   = useState<'home' | 'payments' | 'spending' | 'cards'>('home');
+  const [showQr, setShowQr]   = useState(false);
+  const [addCount, setAddCount] = useState(0);
+  const [sheet, setSheet]     = useState<ActiveSheet | null>(null);
+
+  // Live balances — updated by FX exchanges
+  const [balances, setBalances] = useState<Balances>({ GBP: 0, EUR: 0, USD: 1500 });
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch('/api/wallet/me');
+        if (res.status === 401) { router.push('/'); return; }
+        const data = await res.json();
+        setUser(data.user);
+        setBalances(b => ({
+          ...b,
+          GBP: data.user.gbpBalance / 100,
+          EUR: data.user.eurBalance / 100,
+        }));
+        const txRes = await fetch('/api/wallet/transactions?limit=10');
+        if (txRes.ok) {
+          const txData = await txRes.json();
+          if (txData.transactions?.length) setTx(txData.transactions);
+        }
+      } catch {
+        toast.error('Could not load your wallet');
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [router]);
+
+  function handleExchange(from: string, to: string, amount: number) {
+    const rate = FX[from]?.[to] ?? 1;
+    setBalances(prev => ({
+      ...prev,
+      [from]: parseFloat(fmt(prev[from as keyof Balances] - amount)),
+      [to]:   parseFloat(fmt(prev[to   as keyof Balances] + amount * rate)),
+    }));
+    setTx(prev => [
+      {
+        id: String(Date.now()),
+        walletUserId: 'u1',
+        reference: `FX${Date.now()}`,
+        type: 'transfer_in',
+        description: `${from} → ${to} Exchange`,
+        amount: Math.round(amount * 100),
+        currency: from as Currency,
+        status: 'completed',
+        createdAt: new Date().toISOString(),
+        loyaltyPointsEarned: 0,
+      },
+      ...prev,
+    ]);
+    toast.success(`${sym(from)}${fmt(amount)} → ${sym(to)}${fmt(amount * rate)}`);
+    setSheet(null);
+  }
+
+  const gbpBal  = fmt(balances.GBP + addCount * 100);
+  const eurBal  = fmt(balances.EUR);
+  const usdBal  = fmt(balances.USD);
+  const totalBal = fmt(balances.GBP + addCount * 100 + balances.EUR * 0.86 + balances.USD * 0.787);
+
+  if (loading) return (
+    <div className="app-shell flex items-center justify-center min-h-screen">
+      <div className="flex flex-col items-center gap-3">
+        <div className="w-10 h-10 rounded-full border-2 border-brand-500 border-t-transparent animate-spin" />
+        <p className="text-gray-500 text-sm">Loading wallet…</p>
+      </div>
+    </div>
+  );
+
+  if (!user) return null;
+
+  function openMenu(currency: string) { setSheet({ type: 'menu', currency }); }
+  function openAction(type: ActiveSheet['type'], currency: string) { setSheet({ type, currency } as ActiveSheet); }
+
+  return (
+    <div className="app-shell min-h-screen pb-20">
+
+      {showQr && <QrScanModal onClose={() => setShowQr(false)} />}
+
+      {/* ── Sheets ── */}
+      {sheet?.type === 'menu' && (
+        <CurrencyMenu
+          currency={sheet.currency}
+          balances={balances}
+          onAction={action => openAction(action, sheet.currency)}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet?.type === 'moveMoney' && (
+        <MoveMoney
+          fromCurrency={sheet.currency}
+          balances={balances}
+          onExchange={handleExchange}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet?.type === 'statements' && (
+        <Statements currency={sheet.currency} transactions={transactions} onClose={() => setSheet(null)} />
+      )}
+      {sheet?.type === 'accountDetails' && (
+        <AccountDetails currency={sheet.currency} onClose={() => setSheet(null)} />
+      )}
+      {sheet?.type === 'manageAccount' && (
+        <ManageAccount currency={sheet.currency} onClose={() => setSheet(null)} />
+      )}
+      {sheet?.type === 'scheduled' && (
+        <ScheduledPayments currency={sheet.currency} onClose={() => setSheet(null)} />
+      )}
+      {sheet?.type === 'fees' && (
+        <FeesSheet currency={sheet.currency} onClose={() => setSheet(null)} />
+      )}
+
+      {/* ── HOME TAB ── */}
+      {activeTab === 'home' && (
+        <div>
+          {/* Header */}
+          <div className="flex items-center justify-between px-5 pt-12 pb-4">
+            <button className="px-4 py-1.5 rounded-full bg-brand-500 text-white text-sm font-semibold">
+              Welcome back {user.firstName}
+            </button>
+            <div className="flex items-center gap-2">
+              <button className="text-gray-600 text-sm font-medium">Help</button>
+              <button className="w-9 h-9 flex items-center justify-center rounded-full bg-white shadow-card">
+                <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                  <circle cx="9" cy="7" r="3" stroke="#1A1A1A" strokeWidth="1.5"/>
+                  <path d="M3 16c0-3.314 2.686-6 6-6s6 2.686 6 6" stroke="#1A1A1A" strokeWidth="1.5" strokeLinecap="round"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          {/* Total Balance */}
+          <div className="mx-5 surface p-5 mb-3">
+            <p className="text-gray-500 text-sm mb-1">Total Balance</p>
+            <p className="text-brand-500 text-3xl font-bold">£{totalBal}</p>
+          </div>
+
+          {/* Currency Cards */}
+          <div className="px-5 space-y-3 mb-4">
+            {/* GBP */}
+            <div className="surface p-4 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <span className="text-2xl">🇬🇧</span>
+                <div>
+                  <p className="font-semibold text-gray-900">GBP</p>
+                  <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold text-white" style={{ background: '#3B82F6' }}>UK</span>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <p className="font-bold text-gray-900 text-lg">£{gbpBal}</p>
+                <button className="text-gray-400 p-1" onClick={() => openMenu('GBP')}>
+                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                    <circle cx="4" cy="9" r="1.5" fill="currentColor"/>
+                    <circle cx="9" cy="9" r="1.5" fill="currentColor"/>
+                    <circle cx="14" cy="9" r="1.5" fill="currentColor"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            {/* EUR */}
+            <div className="surface p-4 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <span className="text-2xl">🇪🇺</span>
+                <div>
+                  <p className="font-semibold text-gray-900">EUR</p>
+                  <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold text-white" style={{ background: '#3B82F6' }}>EU</span>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <p className="font-bold text-gray-900 text-lg">€{eurBal}</p>
+                <button className="text-gray-400 p-1" onClick={() => openMenu('EUR')}>
+                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                    <circle cx="4" cy="9" r="1.5" fill="currentColor"/>
+                    <circle cx="9" cy="9" r="1.5" fill="currentColor"/>
+                    <circle cx="14" cy="9" r="1.5" fill="currentColor"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            {/* USD */}
+            <div className="p-4 flex items-center justify-between rounded-2xl border-2 border-brand-400"
+              style={{ background: 'rgba(245,166,35,0.05)' }}>
+              <div className="flex items-center gap-3">
+                <span className="text-2xl">🇺🇸</span>
+                <div>
+                  <p className="font-semibold text-gray-900">USD</p>
+                  <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold text-white" style={{ background: '#22C55E' }}>US</span>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <p className="font-bold text-gray-900 text-lg">${usdBal}</p>
+                <button className="text-gray-400 p-1" onClick={() => openMenu('USD')}>
+                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                    <circle cx="4" cy="9" r="1.5" fill="currentColor"/>
+                    <circle cx="9" cy="9" r="1.5" fill="currentColor"/>
+                    <circle cx="14" cy="9" r="1.5" fill="currentColor"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Actions */}
+          <div className="px-5 grid grid-cols-2 gap-3 mb-4">
+            <ActionTile
+              icon={<svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M11 4v14M4 11l7-7 7 7" stroke="#F5A623" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>}
+              label="Send Payment"
+              onClick={() => setShowQr(true)}
+            />
+            <ActionTile
+              icon={<svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M11 4v14M4 11l7 7 7-7" stroke="#22C55E" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>}
+              label="Add Money"
+              highlight
+              onClick={() => { setAddCount(c => c + 1); setBalances(b => ({ ...b, GBP: b.GBP + 100 })); toast.success('+£100 added'); }}
+            />
+            <ActionTile
+              icon={<svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M11 18V4M4 11l7 7 7-7" stroke="#EF4444" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>}
+              label="Request Payment"
+              onClick={() => toast('Share your QR code to request payment')}
+            />
+            <ActionTile
+              icon={<svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="3" width="6" height="6" rx="1" stroke="#F5A623" strokeWidth="1.8"/><rect x="13" y="3" width="6" height="6" rx="1" stroke="#F5A623" strokeWidth="1.8"/><rect x="3" y="13" width="6" height="6" rx="1" stroke="#F5A623" strokeWidth="1.8"/><path d="M13 13h2v2h-2zM17 13v2M15 17h2v2h2" stroke="#F5A623" strokeWidth="1.5" strokeLinecap="round"/></svg>}
+              label="Scan QR"
+              highlight
+              onClick={() => setShowQr(true)}
+            />
+          </div>
+
+          {/* Recent Transactions */}
+          <div className="px-5 mb-4">
+            <div className="surface p-4">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="font-semibold text-gray-900">Recent Transactions</h2>
+                <Link href="#" className="text-brand-500 text-sm flex items-center gap-1">
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 7h10M7 2l5 5-5 5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                  View All
+                </Link>
+              </div>
+              {transactions.slice(0, 3).map((tx) => (
+                <div key={tx.id} className="tx-row">
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${isIncoming(tx.type) ? 'bg-green-100' : 'bg-orange-100'}`}>
+                    <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                      {isIncoming(tx.type)
+                        ? <path d="M9 3v12M3 9l6 6 6-6" stroke="#22C55E" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                        : <path d="M9 15V3M3 9l6-6 6 6" stroke="#F5A623" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                      }
+                    </svg>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-gray-900 truncate">{tx.description}</p>
+                    <p className="text-xs text-gray-400">{fmtDate(tx.createdAt)}</p>
+                  </div>
+                  <p className={`text-sm font-semibold ${isIncoming(tx.type) ? 'text-green-600' : 'text-red-500'}`}>
+                    {fmtAmt(tx)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Discover Partner Merchants */}
+          <div className="px-5 mb-4">
+            <button className="btn-primary" onClick={() => router.push('/merchants')}>
+              Discover Partner Merchants
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── PAYMENTS TAB ── */}
+      {activeTab === 'payments' && (
+        <div>
+          <div className="page-header">
+            <h1 className="text-2xl font-bold">Payments</h1>
+            <p className="text-white/80 text-sm mt-0.5">Send and receive money</p>
+          </div>
+          <div className="px-5 mt-5">
+            <div className="surface p-4">
+              <h2 className="font-semibold text-gray-900 mb-3">Transaction History</h2>
+              {transactions.map((tx) => (
+                <div key={tx.id} className="tx-row">
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${isIncoming(tx.type) ? 'bg-green-100' : 'bg-orange-100'}`}>
+                    <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                      {isIncoming(tx.type)
+                        ? <path d="M9 3v12M3 9l6 6 6-6" stroke="#22C55E" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                        : <path d="M9 15V3M3 9l6-6 6 6" stroke="#F5A623" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                      }
+                    </svg>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-gray-900 truncate">{tx.description}</p>
+                    <p className="text-xs text-gray-400">{fmtDate(tx.createdAt)}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className={`text-sm font-semibold ${isIncoming(tx.type) ? 'text-green-600' : 'text-red-500'}`}>{fmtAmt(tx)}</p>
+                    <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold text-white bg-gray-900 mt-0.5">{tx.status}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── SPENDING TAB ── */}
+      {activeTab === 'spending' && (
+        <div>
+          <div className="page-header">
+            <h1 className="text-2xl font-bold">Spending Insights</h1>
+            <p className="text-white/80 text-sm mt-0.5">Track where your money goes</p>
+          </div>
+          <div className="px-5 mt-5 space-y-4">
+            <div className="surface flex p-1 gap-1">
+              {(['Overview', 'Categories', 'Merchants'] as const).map((t) => (
+                <button key={t} className={`flex-1 py-2 rounded-xl text-sm font-medium transition-all ${t === 'Overview' ? 'bg-gray-900 text-white' : 'text-gray-500'}`}>{t}</button>
+              ))}
+            </div>
+            <div className="surface p-5">
+              <p className="font-semibold text-gray-900 mb-4">This Month</p>
+              <p className="text-xs text-gray-400 text-center">Total Spent</p>
+              <p className="text-3xl font-bold text-gray-900 text-center mt-1">£1,276.80</p>
+              <p className="text-center text-sm text-green-600 flex items-center justify-center gap-1 mt-1.5">
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 9l4-4 3 3 3-5" stroke="#22C55E" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                12% less than last month
+              </p>
+            </div>
+            <div className="surface p-4">
+              <h2 className="font-semibold text-gray-900 mb-4">Top Categories</h2>
+              {[
+                { label: 'Food & Drink', amount: '£234.50', pct: 35, icon: <path d="M6 3v4a3 3 0 006 0V3M9 10v5" stroke="#F5A623" strokeWidth="1.5" strokeLinecap="round"/> },
+                { label: 'Shopping',    amount: '£456.80', pct: 65, icon: <><path d="M3 6h12l-1.5 7H4.5L3 6z" stroke="#F5A623" strokeWidth="1.5"/><path d="M6 6V5a3 3 0 016 0v1" stroke="#F5A623" strokeWidth="1.5"/></> },
+                { label: 'Transport',   amount: '£89.20',  pct: 20, icon: <><rect x="3" y="7" width="12" height="7" rx="2" stroke="#F5A623" strokeWidth="1.5"/><path d="M6 7V5a3 3 0 016 0v2" stroke="#F5A623" strokeWidth="1.5"/><circle cx="6" cy="14" r="1.5" fill="#F5A623"/><circle cx="12" cy="14" r="1.5" fill="#F5A623"/></> },
+              ].map((cat) => (
+                <div key={cat.label} className="mb-4">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <div className="flex items-center gap-2">
+                      <svg width="18" height="18" viewBox="0 0 18 18" fill="none">{cat.icon}</svg>
+                      <span className="text-sm font-medium text-gray-700">{cat.label}</span>
+                    </div>
+                    <span className="text-sm font-semibold text-gray-900">{cat.amount}</span>
+                  </div>
+                  <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                    <div className="h-full bg-brand-500 rounded-full" style={{ width: `${cat.pct}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── CARDS TAB ── */}
+      {activeTab === 'cards' && (
+        <div>
+          <div className="page-header">
+            <h1 className="text-2xl font-bold">My Cards</h1>
+            <p className="text-white/80 text-sm mt-0.5">Manage your virtual debit cards</p>
+          </div>
+          <div className="px-5 mt-5 space-y-4">
+            <div className="rounded-2xl p-5" style={{ background: 'linear-gradient(135deg, #4472F0, #5B86F8)', minHeight: 160 }}>
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center gap-2">
+                  <svg width="22" height="18" viewBox="0 0 22 18" fill="none"><rect x="1" y="2" width="20" height="14" rx="2" stroke="white" strokeWidth="1.5"/><path d="M1 7h20" stroke="white" strokeWidth="1.5"/></svg>
+                  <span className="text-white font-semibold text-sm">Virtual Card</span>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-white/20 text-white text-xs font-medium">active</span>
+              </div>
+              <p className="text-white/60 text-xs mb-1">Card Number</p>
+              <p className="text-white font-mono tracking-widest text-sm mb-4">•••• •••• •••• ••••</p>
+              <div className="flex items-end justify-between">
+                <div>
+                  <p className="text-white/60 text-xs">Balance</p>
+                  <p className="text-white text-xl font-bold">£{gbpBal}</p>
+                </div>
+                <div className="flex gap-4 text-white/70">
+                  <button><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M2 10s3-6 8-6 8 6 8 6-3 6-8 6-8-6-8-6z" stroke="currentColor" strokeWidth="1.5"/><circle cx="10" cy="10" r="2.5" stroke="currentColor" strokeWidth="1.5"/></svg></button>
+                  <button><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><rect x="6" y="3" width="8" height="12" rx="1.5" stroke="currentColor" strokeWidth="1.5"/><path d="M8 6h4M8 9h4M8 12h2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg></button>
+                </div>
+              </div>
+            </div>
+            <div className="rounded-2xl p-5" style={{ background: 'linear-gradient(135deg, #F5A623, #E8950C)', minHeight: 160 }}>
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center gap-2">
+                  <svg width="22" height="18" viewBox="0 0 22 18" fill="none"><rect x="1" y="2" width="20" height="14" rx="2" stroke="white" strokeWidth="1.5"/><path d="M1 7h20" stroke="white" strokeWidth="1.5"/></svg>
+                  <span className="text-white font-semibold text-sm">Virtual Card</span>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-white/20 text-white text-xs font-medium">active</span>
+              </div>
+              <p className="text-white/60 text-xs mb-1">Card Number</p>
+              <p className="text-white font-mono tracking-widest text-sm mb-4">•••• •••• •••• ••••</p>
+              <div className="flex items-end justify-between">
+                <div>
+                  <p className="text-white/60 text-xs">Balance</p>
+                  <p className="text-white text-xl font-bold">€{eurBal}</p>
+                </div>
+                <div className="flex gap-4 text-white/70">
+                  <button><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M2 10s3-6 8-6 8 6 8 6-3 6-8 6-8-6-8-6z" stroke="currentColor" strokeWidth="1.5"/><circle cx="10" cy="10" r="2.5" stroke="currentColor" strokeWidth="1.5"/></svg></button>
+                  <button><svg width="20" height="20" viewBox="0 0 20 20" fill="none"><rect x="6" y="3" width="8" height="12" rx="1.5" stroke="currentColor" strokeWidth="1.5"/><path d="M8 6h4M8 9h4M8 12h2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg></button>
+                </div>
+              </div>
+            </div>
+            <div className="surface p-4 flex items-center justify-center border-2 border-dashed border-gray-200 cursor-pointer min-h-[80px]">
+              <div className="flex flex-col items-center gap-1.5">
+                <div className="w-9 h-9 rounded-full bg-brand-100 flex items-center justify-center">
+                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M9 3v12M3 9h12" stroke="#F5A623" strokeWidth="2" strokeLinecap="round"/></svg>
+                </div>
+                <span className="text-sm text-gray-500 font-medium">Add new card</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── BOTTOM NAV ── */}
+      <nav className="bottom-nav">
+        {[
+          { key: 'home',     label: 'Home',
+            icon: <svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M3 9.5L11 3l8 6.5V19a1 1 0 01-1 1H14v-5H8v5H4a1 1 0 01-1-1V9.5z" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg> },
+          { key: 'payments', label: 'Payments',
+            icon: <svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M4 15l7-12 7 12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/><path d="M6.5 11h9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg> },
+          { key: 'spending', label: 'Spending',
+            icon: <svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M3 17l5-6 4 3 4-7 4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg> },
+          { key: 'cards',    label: 'Cards',
+            icon: <svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="2" y="5" width="18" height="14" rx="2" stroke="currentColor" strokeWidth="1.6"/><path d="M2 9h18" stroke="currentColor" strokeWidth="1.6"/></svg> },
+        ].map(({ key, label, icon }) => (
+          <button key={key}
+            className={`nav-item ${activeTab === key ? 'active' : ''}`}
+            onClick={() => setTab(key as typeof activeTab)}>
+            {icon}
+            <span>{label}</span>
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+function ActionTile({ icon, label, onClick, highlight = false }: {
+  icon: React.ReactNode; label: string; onClick?: () => void; highlight?: boolean;
+}) {
+  return (
+    <button className={`action-tile ${highlight ? 'active' : ''}`} onClick={onClick}>
+      <span className="flex items-center justify-center w-10 h-10 rounded-full bg-gray-50">{icon}</span>
+      <span className="text-xs font-medium text-gray-700 text-center">{label}</span>
+    </button>
+  );
+}

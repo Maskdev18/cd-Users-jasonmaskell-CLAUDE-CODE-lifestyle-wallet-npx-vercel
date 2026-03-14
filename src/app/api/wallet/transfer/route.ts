@@ -1,0 +1,106 @@
+/**
+ * POST /api/wallet/transfer
+ * Initiates an outgoing payment via Integrated Finance
+ * Earns loyalty points on completion — syncs to HubSpot
+ */
+
+import { NextRequest, NextResponse } from 'next/server';
+import { jwtVerify } from 'jose';
+import { v4 as uuidv4 } from 'uuid';
+import { createOutgoingTransfer } from '@/lib/integrated-finance';
+import { syncTransactionToHubSpot } from '@/lib/hubspot';
+import { calculatePointsEarned, applyEarnedPoints } from '@/lib/loyalty';
+import type { Currency } from '@/types/wallet';
+
+const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET!);
+
+export async function POST(req: NextRequest) {
+  try {
+    const token = req.cookies.get('wallet_session')?.value;
+    if (!token) return NextResponse.json({ error: 'Unauthorised' }, { status: 401 });
+    await jwtVerify(token, JWT_SECRET);
+
+    const {
+      accountId,          // IF account ID (GBP or EUR)
+      amount,             // Minor units
+      currency,
+      description,
+      beneficiaryAccountId,
+      beneficiaryBankAccountId,
+    } = await req.json();
+
+    if (!accountId || !amount || !currency) {
+      return NextResponse.json({ error: 'accountId, amount and currency required' }, { status: 400 });
+    }
+
+    if (amount <= 0) {
+      return NextResponse.json({ error: 'Amount must be greater than zero' }, { status: 400 });
+    }
+
+    const reference = `LM-${uuidv4().slice(0, 8).toUpperCase()}`;
+
+    // Initiate transfer via Integrated Finance
+    const transfer = await createOutgoingTransfer({
+      accountId,
+      amount,
+      currency:                currency as Currency,
+      description:             description || 'lifestyle.money payment',
+      reference,
+      beneficiaryAccountId,
+      beneficiaryBankAccountId,
+    });
+
+    // TODO: Fetch real user from DB using session walletId
+    // For sandbox: use mock values
+    const mockCurrentPoints       = 3500;
+    const mockLifetimePoints      = 3500;
+    const mockCurrentTier         = 'bronze' as const;
+    const mockHubSpotContactId    = '3851';
+    const mockGbpBalance          = 15000 - (currency === 'GBP' ? amount : 0);
+    const mockEurBalance          = 8500  - (currency === 'EUR' ? amount : 0);
+    const mockTotalSpent          = 35000 + amount;
+
+    // Calculate loyalty points earned
+    const pointsEarned = calculatePointsEarned(amount, currency as Currency, mockCurrentTier);
+    const { newPoints, newLifetimePoints, newTier, tierChanged } = applyEarnedPoints(
+      mockCurrentPoints,
+      mockLifetimePoints,
+      mockCurrentTier,
+      pointsEarned
+    );
+
+    // Sync updated wallet state to HubSpot
+    await syncTransactionToHubSpot(
+      mockHubSpotContactId,
+      {
+        id:          transfer.id,
+        walletUserId: 'sandbox',
+        type:        'payment',
+        status:      'completed',
+        currency:    currency as Currency,
+        amount,
+        description: description || 'lifestyle.money payment',
+        reference,
+        loyaltyPointsEarned: pointsEarned,
+        createdAt:   new Date().toISOString(),
+      },
+      { gbp: mockGbpBalance, eur: mockEurBalance, totalSpent: mockTotalSpent },
+      newPoints,
+      newTier
+    );
+
+    return NextResponse.json({
+      success:       true,
+      transferId:    transfer.id,
+      reference,
+      status:        transfer.status,
+      pointsEarned,
+      newPoints,
+      tierChanged,
+      newTier:       tierChanged ? newTier : undefined,
+    });
+  } catch (err) {
+    console.error('[wallet/transfer]', err);
+    return NextResponse.json({ error: 'Transfer failed' }, { status: 500 });
+  }
+}

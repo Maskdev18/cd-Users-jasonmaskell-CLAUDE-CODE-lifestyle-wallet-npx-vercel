@@ -1,0 +1,175 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+:root {
+  --brand-primary: #F5A623;
+  --brand-dark:    #E8950C;
+  --bg-page:       #FFFBF0;
+  --text-primary:  #1A1A1A;
+  --text-muted:    #6B7280;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  background: #FFFBF0;
+  color: #1A1A1A;
+  font-family: 'Inter', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Mobile-first wrapper — max 430px centred */
+.app-shell {
+  max-width: 430px;
+  margin: 0 auto;
+  min-height: 100dvh;
+  background: linear-gradient(180deg, #FFF9E6 0%, #FFFEF9 60%, #FFF5D6 100%);
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* White card surface */
+.surface {
+  background: #FFFFFF;
+  border-radius: 1rem;
+  box-shadow: 0 2px 16px rgba(0, 0, 0, 0.10);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+/* Amber/orange gradient header */
+.page-header {
+  background: linear-gradient(135deg, #F5A623 0%, #E8950C 100%);
+  padding: 1.25rem 1.25rem 1.5rem;
+  color: white;
+}
+
+/* Orange primary button */
+.btn-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 0.875rem 1.5rem;
+  background: #F5A623;
+  color: white;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  border-radius: 0.75rem;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(245, 166, 35, 0.35);
+  transition: background 0.15s, transform 0.1s;
+}
+.btn-primary:active { transform: scale(0.98); background: #E8950C; }
+
+/* Outlined secondary button */
+.btn-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 0.875rem 1.5rem;
+  background: transparent;
+  color: #1A1A1A;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  border-radius: 0.75rem;
+  border: 1.5px solid #D1D5DB;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.btn-secondary:active { background: #F9FAFB; }
+
+/* Quick action tile */
+.action-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 1rem 0.5rem;
+  background: #FFFFFF;
+  border-radius: 1rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  cursor: pointer;
+  transition: box-shadow 0.15s, transform 0.1s;
+  flex: 1;
+}
+.action-tile:active { transform: scale(0.97); }
+.action-tile.active {
+  border: 2px solid #F5A623;
+  box-shadow: 0 2px 12px rgba(245, 166, 35, 0.25);
+}
+
+/* Bottom nav */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 430px;
+  background: white;
+  border-top: 1px solid #F3F4F6;
+  display: flex;
+  padding: 0.5rem 0 env(safe-area-inset-bottom, 0.5rem);
+  z-index: 50;
+}
+.nav-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.375rem 0;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: #9CA3AF;
+  cursor: pointer;
+  border-radius: 0.5rem;
+  transition: color 0.15s;
+}
+.nav-item.active { color: #F5A623; }
+.nav-item.active svg { color: #F5A623; }
+
+/* Transaction row */
+.tx-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 0;
+  border-bottom: 1px solid #F3F4F6;
+}
+.tx-row:last-child { border-bottom: none; }
+
+/* Input field */
+.input-field {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  background: #F9FAFB;
+  border: 1.5px solid #E5E7EB;
+  border-radius: 0.75rem;
+  font-size: 0.9375rem;
+  color: #1A1A1A;
+  transition: border-color 0.15s;
+}
+.input-field:focus {
+  outline: none;
+  border-color: #F5A623;
+}
+.input-field::placeholder { color: #9CA3AF; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(245, 166, 35, 0.3); border-radius: 2px; }
+
+/* Hide scrollbar utility (horizontal pill rows) */
+.hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+.hide-scrollbar::-webkit-scrollbar { display: none; }
