@@ -27,7 +27,6 @@
     "react": "^18",
     "react-dom": "^18",
     "react-hot-toast": "^2.4.1",
-    "react-leaflet": "^5.0.0",
     "tailwind-merge": "^2.2.0",
     "uuid": "^9.0.0"
   },
