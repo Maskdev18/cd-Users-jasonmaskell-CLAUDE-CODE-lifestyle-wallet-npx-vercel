@@ -447,7 +447,7 @@ function CloseAccount({ onBack }: { onBack: () => void }) {
 function SwitchAccount({ onBack, current, onSwitch }: {
   onBack: () => void;
   current: 'personal' | 'business';
-  onSwitch: (a: 'personal' | 'business') => void;
+  onSwitch: (a: 'personal' | 'business') => void; // caller handles navigation
 }) {
   const accounts = [
     {
@@ -475,7 +475,7 @@ function SwitchAccount({ onBack, current, onSwitch }: {
       <p className="px-5 pt-4 pb-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">Linked Accounts</p>
       <div className="bg-white border-t border-b border-gray-100">
         {accounts.map((acc, i) => (
-          <button key={acc.id} onClick={() => { onSwitch(acc.id); onBack(); }}
+          <button key={acc.id} onClick={() => onSwitch(acc.id)}
             className={`w-full flex items-center gap-3 px-5 py-4 ${i > 0 ? 'border-t border-gray-50' : ''} active:bg-gray-50 text-left`}>
             <div className="w-10 h-10 rounded-xl bg-gray-100 flex items-center justify-center text-xl flex-shrink-0">
               {acc.icon}
@@ -556,7 +556,12 @@ function SettingsSection({ onBack, onNavigate }: { onBack: () => void; onNavigat
 export default function ProfilePage() {
   const router = useRouter();
   const [section, setSection] = useState<Section>('main');
-  const [activeAccount, setActiveAccount] = useState<'personal' | 'business'>('personal');
+  const [activeAccount, setActiveAccount] = useState<'personal' | 'business'>(() => {
+    if (typeof window !== 'undefined') {
+      return (localStorage.getItem('lw_active_account') as 'personal' | 'business') ?? 'personal';
+    }
+    return 'personal';
+  });
 
   function goBack() {
     if (section === 'main') {
@@ -580,7 +585,11 @@ export default function ProfilePage() {
     <SwitchAccount
       onBack={() => setSection('main')}
       current={activeAccount}
-      onSwitch={setActiveAccount}
+      onSwitch={(account) => {
+        localStorage.setItem('lw_active_account', account);
+        setActiveAccount(account);
+        router.push('/dashboard');
+      }}
     />
   );
 

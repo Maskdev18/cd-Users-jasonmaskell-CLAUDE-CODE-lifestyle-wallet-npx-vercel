@@ -15,6 +15,16 @@ const MOCK_TRANSACTIONS: Transaction[] = [
   { id: '4', walletUserId: 'u1', reference: 'TX004', type: 'transfer_in', description: 'USD Freelance Pay', amount: 85000, currency: 'USD', status: 'completed', createdAt: new Date(Date.now() - 259200000).toISOString(),  loyaltyPointsEarned: 0 },
 ];
 
+const BUSINESS_TRANSACTIONS: Transaction[] = [
+  { id: 'b1', walletUserId: 'b1', reference: 'BX001', type: 'transfer_in', description: 'Client Invoice #0042',    amount: 450000, currency: 'GBP', status: 'completed', createdAt: new Date(Date.now() - 7200000).toISOString(),   loyaltyPointsEarned: 0 },
+  { id: 'b2', walletUserId: 'b1', reference: 'BX002', type: 'payment',     description: 'Office Supplies Ltd',     amount: 18750,  currency: 'GBP', status: 'completed', createdAt: new Date(Date.now() - 86400000).toISOString(),  loyaltyPointsEarned: 18 },
+  { id: 'b3', walletUserId: 'b1', reference: 'BX003', type: 'transfer_in', description: 'EU Partner Payment',      amount: 320000, currency: 'EUR', status: 'completed', createdAt: new Date(Date.now() - 172800000).toISOString(), loyaltyPointsEarned: 0 },
+  { id: 'b4', walletUserId: 'b1', reference: 'BX004', type: 'payment',     description: 'Software Subscription',   amount: 9900,   currency: 'USD', status: 'completed', createdAt: new Date(Date.now() - 259200000).toISOString(), loyaltyPointsEarned: 0 },
+  { id: 'b5', walletUserId: 'b1', reference: 'BX005', type: 'payment',     description: 'Contractor Payment — AJ', amount: 250000, currency: 'GBP', status: 'completed', createdAt: new Date(Date.now() - 345600000).toISOString(), loyaltyPointsEarned: 0 },
+];
+
+const BUSINESS_BALANCES: Balances = { GBP: 18340.50, EUR: 12420.00, USD: 8750.00 };
+
 const FX: Record<string, Record<string, number>> = {
   GBP: { EUR: 1.17, USD: 1.27 },
   EUR: { GBP: 0.855, USD: 1.085 },
@@ -670,11 +680,23 @@ export default function DashboardPage() {
   const [showQr, setShowQr]   = useState(false);
   const [addCount, setAddCount] = useState(0);
   const [sheet, setSheet]     = useState<ActiveSheet | null>(null);
+  const [accountType, setAccountType] = useState<'personal' | 'business'>('personal');
 
   // Live balances — updated by FX exchanges
   const [balances, setBalances] = useState<Balances>({ GBP: 0, EUR: 0, USD: 1500 });
 
+  // Read active account from localStorage and set appropriate data
   useEffect(() => {
+    const saved = localStorage.getItem('lw_active_account') as 'personal' | 'business' | null;
+    if (saved === 'business') {
+      setAccountType('business');
+      setBalances(BUSINESS_BALANCES);
+      setTx(BUSINESS_TRANSACTIONS);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (accountType === 'business') { setLoading(false); return; }
     (async () => {
       try {
         const res = await fetch('/api/wallet/me');
@@ -697,7 +719,7 @@ export default function DashboardPage() {
         setLoading(false);
       }
     })();
-  }, [router]);
+  }, [router, accountType]);
 
   function handleExchange(from: string, to: string, amount: number) {
     const rate = FX[from]?.[to] ?? 1;
@@ -739,7 +761,9 @@ export default function DashboardPage() {
     </div>
   );
 
-  if (!user) return null;
+  if (accountType === 'personal' && !user) return null;
+
+  const displayName = accountType === 'business' ? 'JM Digital Ltd' : (user?.firstName ?? '');
 
   function openMenu(currency: string) { setSheet({ type: 'menu', currency }); }
   function openAction(type: ActiveSheet['type'], currency: string) { setSheet({ type, currency } as ActiveSheet); }
@@ -787,9 +811,17 @@ export default function DashboardPage() {
         <div>
           {/* Header */}
           <div className="flex items-center justify-between px-5 pt-12 pb-4">
-            <button className="px-4 py-1.5 rounded-full bg-brand-500 text-white text-sm font-semibold">
-              Welcome back {user.firstName}
-            </button>
+            <div className="flex flex-col gap-1">
+              <button className="px-4 py-1.5 rounded-full bg-brand-500 text-white text-sm font-semibold self-start">
+                {accountType === 'business' ? '🏢 ' + displayName : 'Welcome back ' + displayName}
+              </button>
+              {accountType === 'business' && (
+                <span className="px-3 py-0.5 rounded-full text-[11px] font-semibold self-start"
+                  style={{ background: 'rgba(245,166,35,0.15)', color: '#E8950C' }}>
+                  Business Account
+                </span>
+              )}
+            </div>
             <div className="flex items-center gap-2">
               <button className="text-gray-600 text-sm font-medium">Help</button>
               <button onClick={() => router.push('/profile')}
