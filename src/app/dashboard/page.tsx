@@ -700,6 +700,15 @@ export default function DashboardPage() {
 
   const [totalCurrency, setTotalCurrency] = useState<'GBP' | 'EUR' | 'USD'>('GBP');
   const [showTotalPicker, setShowTotalPicker] = useState(false);
+  const [showLoyalty, setShowLoyalty] = useState(false);
+
+  const LOYALTY_POINTS = 1025;
+  const loyaltyGBP = LOYALTY_POINTS * 0.005; // 0.5p each
+  const loyaltyCash = fmt(
+    totalCurrency === 'GBP' ? loyaltyGBP
+    : totalCurrency === 'EUR' ? loyaltyGBP * FX.GBP.EUR
+    : loyaltyGBP * FX.GBP.USD
+  );
 
   useEffect(() => {
     if (accountType === 'business') {
@@ -1049,6 +1058,77 @@ export default function DashboardPage() {
               Discover Partner Merchants
             </button>
           </div>
+
+          {/* Loyalty Card banner */}
+          <div className="px-5 mb-6">
+            <button
+              className="w-full rounded-2xl p-4 flex items-center justify-between"
+              style={{ background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)' }}
+              onClick={() => setShowLoyalty(true)}
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: 'rgba(245,166,35,0.2)' }}>
+                  <span className="text-xl">⭐</span>
+                </div>
+                <div className="text-left">
+                  <p className="font-bold text-white text-sm">Loyalty Card</p>
+                  <p className="text-xs" style={{ color: 'rgba(255,255,255,0.6)' }}>{LOYALTY_POINTS.toLocaleString()} pts • Tap to view</p>
+                </div>
+              </div>
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <path d="M7 5l4 4-4 4" stroke="rgba(255,255,255,0.5)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+            </button>
+          </div>
+
+          {/* Loyalty modal */}
+          {showLoyalty && (
+            <div className="fixed inset-0 z-50 flex items-end justify-center" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={() => setShowLoyalty(false)}>
+              <div className="w-full max-w-sm rounded-t-3xl pb-8 pt-6 px-6" style={{ background: '#fff' }} onClick={e => e.stopPropagation()}>
+                {/* Handle */}
+                <div className="w-10 h-1 rounded-full bg-gray-200 mx-auto mb-6" />
+
+                {/* Card visual */}
+                <div className="rounded-2xl p-5 mb-6" style={{ background: 'linear-gradient(135deg, #1a1a2e 0%, #0f3460 100%)' }}>
+                  <div className="flex items-center justify-between mb-6">
+                    <div>
+                      <p className="text-xs font-medium" style={{ color: 'rgba(255,255,255,0.6)' }}>LIFESTYLE WALLET</p>
+                      <p className="text-white font-bold text-lg">Loyalty Card</p>
+                    </div>
+                    <span className="text-3xl">⭐</span>
+                  </div>
+                  <div className="flex items-end justify-between">
+                    <div>
+                      <p className="text-xs mb-1" style={{ color: 'rgba(255,255,255,0.5)' }}>Points Balance</p>
+                      <p className="text-white text-3xl font-bold">{LOYALTY_POINTS.toLocaleString()}</p>
+                      <p className="text-xs mt-0.5" style={{ color: 'rgba(255,255,255,0.5)' }}>points</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-xs mb-1" style={{ color: 'rgba(255,255,255,0.5)' }}>Cash Value</p>
+                      <p className="text-2xl font-bold" style={{ color: '#F5A623' }}>{sym(totalCurrency)}{loyaltyCash}</p>
+                      <p className="text-xs mt-0.5" style={{ color: 'rgba(255,255,255,0.5)' }}>{totalCurrency}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Info row */}
+                <div className="rounded-2xl bg-orange-50 p-4 mb-4 flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center flex-shrink-0">
+                    <span className="text-sm">💡</span>
+                  </div>
+                  <p className="text-xs text-gray-600 leading-relaxed">Each point is worth <span className="font-semibold text-gray-900">0.5p</span>. Your {LOYALTY_POINTS.toLocaleString()} points are worth <span className="font-semibold text-gray-900">{sym(totalCurrency)}{loyaltyCash}</span> in cash.</p>
+                </div>
+
+                <button
+                  className="w-full py-3.5 rounded-2xl font-semibold text-white text-sm"
+                  style={{ background: '#F5A623' }}
+                  onClick={() => setShowLoyalty(false)}
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
