@@ -702,7 +702,7 @@ export default function DashboardPage() {
   const [showTotalPicker, setShowTotalPicker] = useState(false);
   const [showLoyalty, setShowLoyalty] = useState(false);
 
-  const LOYALTY_POINTS = 1025;
+  const LOYALTY_POINTS = 8094;
   const loyaltyGBP = LOYALTY_POINTS * 0.005; // 0.5p each
   const loyaltyCash = fmt(
     totalCurrency === 'GBP' ? loyaltyGBP
