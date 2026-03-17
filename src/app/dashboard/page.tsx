@@ -680,23 +680,23 @@ export default function DashboardPage() {
   const [showQr, setShowQr]   = useState(false);
   const [addCount, setAddCount] = useState(0);
   const [sheet, setSheet]     = useState<ActiveSheet | null>(null);
-  const [accountType, setAccountType] = useState<'personal' | 'business'>('personal');
+  const [accountType] = useState<'personal' | 'business'>(() =>
+    (typeof window !== 'undefined'
+      ? (localStorage.getItem('lw_active_account') as 'personal' | 'business' | null) ?? 'personal'
+      : 'personal')
+  );
 
   // Live balances — updated by FX exchanges
-  const [balances, setBalances] = useState<Balances>({ GBP: 0, EUR: 0, USD: 1500 });
+  const [balances, setBalances] = useState<Balances>(() =>
+    accountType === 'business' ? BUSINESS_BALANCES : { GBP: 0, EUR: 0, USD: 1500 }
+  );
 
-  // Read active account from localStorage and set appropriate data
   useEffect(() => {
-    const saved = localStorage.getItem('lw_active_account') as 'personal' | 'business' | null;
-    if (saved === 'business') {
-      setAccountType('business');
-      setBalances(BUSINESS_BALANCES);
+    if (accountType === 'business') {
       setTx(BUSINESS_TRANSACTIONS);
+      setLoading(false);
+      return;
     }
-  }, []);
-
-  useEffect(() => {
-    if (accountType === 'business') { setLoading(false); return; }
     (async () => {
       try {
         const res = await fetch('/api/wallet/me');
@@ -719,7 +719,7 @@ export default function DashboardPage() {
         setLoading(false);
       }
     })();
-  }, [router, accountType]);
+  }, [router]);
 
   function handleExchange(from: string, to: string, amount: number) {
     const rate = FX[from]?.[to] ?? 1;
