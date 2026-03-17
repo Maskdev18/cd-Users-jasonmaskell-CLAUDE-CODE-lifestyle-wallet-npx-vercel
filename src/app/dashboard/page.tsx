@@ -691,6 +691,9 @@ export default function DashboardPage() {
     accountType === 'business' ? BUSINESS_BALANCES : { GBP: 0, EUR: 0, USD: 1500 }
   );
 
+  const [totalCurrency, setTotalCurrency] = useState<'GBP' | 'EUR' | 'USD'>('GBP');
+  const [showTotalPicker, setShowTotalPicker] = useState(false);
+
   useEffect(() => {
     if (accountType === 'business') {
       setTx(BUSINESS_TRANSACTIONS);
@@ -750,7 +753,12 @@ export default function DashboardPage() {
   const gbpBal  = fmt(balances.GBP + addCount * 100);
   const eurBal  = fmt(balances.EUR);
   const usdBal  = fmt(balances.USD);
-  const totalBal = fmt(balances.GBP + addCount * 100 + balances.EUR * 0.86 + balances.USD * 0.787);
+  const adjGBP  = balances.GBP + addCount * 100;
+  const totalBal = fmt(
+    totalCurrency === 'GBP' ? adjGBP + balances.EUR * FX.EUR.GBP + balances.USD * FX.USD.GBP
+    : totalCurrency === 'EUR' ? balances.EUR + adjGBP * FX.GBP.EUR + balances.USD * FX.USD.EUR
+    : balances.USD + adjGBP * FX.GBP.USD + balances.EUR * FX.EUR.USD
+  );
 
   if (loading) return (
     <div className="app-shell flex items-center justify-center min-h-screen">
@@ -808,7 +816,7 @@ export default function DashboardPage() {
 
       {/* ── HOME TAB ── */}
       {activeTab === 'home' && (
-        <div>
+        <div onClick={() => showTotalPicker && setShowTotalPicker(false)}>
           {/* Header */}
           <div className="flex items-center justify-between px-5 pt-12 pb-4">
             <div className="flex flex-col gap-1">
@@ -836,8 +844,41 @@ export default function DashboardPage() {
 
           {/* Total Balance */}
           <div className="mx-5 surface p-5 mb-3">
-            <p className="text-gray-500 text-sm mb-1">Total Balance</p>
-            <p className="text-brand-500 text-3xl font-bold">£{totalBal}</p>
+            <div className="flex items-center justify-between mb-1">
+              <p className="text-gray-500 text-sm">Total Balance</p>
+              <div className="relative">
+                <button
+                  className="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 active:bg-gray-100"
+                  onClick={() => setShowTotalPicker(v => !v)}>
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                    <circle cx="3" cy="8" r="1.5" fill="currentColor"/>
+                    <circle cx="8" cy="8" r="1.5" fill="currentColor"/>
+                    <circle cx="13" cy="8" r="1.5" fill="currentColor"/>
+                  </svg>
+                </button>
+                {showTotalPicker && (
+                  <div className="absolute right-0 top-8 bg-white rounded-2xl shadow-lg border border-gray-100 z-10 overflow-hidden w-40"
+                    onClick={e => e.stopPropagation()}>
+                    {(['GBP', 'EUR', 'USD'] as const).map(c => (
+                      <button key={c}
+                        className="w-full flex items-center justify-between px-4 py-3 text-sm hover:bg-gray-50 active:bg-gray-100"
+                        onClick={() => { setTotalCurrency(c); setShowTotalPicker(false); }}>
+                        <span className="flex items-center gap-2">
+                          <span>{FLAG[c]}</span>
+                          <span className="font-medium text-gray-900">{c}</span>
+                        </span>
+                        {totalCurrency === c && (
+                          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                            <path d="M2 7l3.5 3.5L12 3" stroke="#F5A623" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                          </svg>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+            <p className="text-brand-500 text-3xl font-bold">{sym(totalCurrency)}{totalBal}</p>
           </div>
 
           {/* Currency Cards */}
