@@ -23,7 +23,7 @@ const BUSINESS_TRANSACTIONS: Transaction[] = [
   { id: 'b5', walletUserId: 'b1', reference: 'BX005', type: 'payment',     description: 'Contractor Payment — AJ', amount: 250000, currency: 'GBP', status: 'completed', createdAt: new Date(Date.now() - 345600000).toISOString(), loyaltyPointsEarned: 0 },
 ];
 
-const BUSINESS_BALANCES: Balances = { GBP: 18340.50, EUR: 12420.00, USD: 8750.00 };
+const BUSINESS_BALANCES: Balances = { GBP: 18340.50, EUR: 12420.00, USD: 8750.00, GOLD: 24600.00 };
 
 const FX: Record<string, Record<string, number>> = {
   GBP: { EUR: 1.17, USD: 1.27 },
@@ -31,8 +31,8 @@ const FX: Record<string, Record<string, number>> = {
   USD: { GBP: 0.787, EUR: 0.922 },
 };
 
-const SYM: Record<string, string> = { GBP: '£', EUR: '€', USD: '$' };
-const FLAG: Record<string, string> = { GBP: '🇬🇧', EUR: '🇪🇺', USD: '🇺🇸' };
+const SYM: Record<string, string> = { GBP: '£', EUR: '€', USD: '$', GOLD: '£' };
+const FLAG: Record<string, string> = { GBP: '🇬🇧', EUR: '🇪🇺', USD: '🇺🇸', GOLD: '🥇' };
 
 function sym(c: string) { return SYM[c] ?? c; }
 function fmt(n: number) { return n.toFixed(2); }
@@ -55,7 +55,7 @@ function fmtDate(iso: string) {
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type Balances = { GBP: number; EUR: number; USD: number };
+type Balances = { GBP: number; EUR: number; USD: number; GOLD: number };
 type MenuInfo = { currency: string };
 type ActiveSheet =
   | { type: 'menu'; currency: string }
@@ -81,14 +81,21 @@ function Sheet({ onClose, children }: { onClose: () => void; children: React.Rea
 // ─── Currency Menu ─────────────────────────────────────────────────────────────
 
 function CurrencyMenu({
-  currency, balances, onAction, onClose,
+  currency, balances, onAction, onClose, displayCurrency,
 }: {
   currency: string;
   balances: Balances;
   onAction: (action: ActiveSheet['type']) => void;
   onClose: () => void;
+  displayCurrency?: string;
 }) {
-  const bal = (balances as any)[currency] as number;
+  const rawBal = (balances as any)[currency] as number;
+  const dispCur = displayCurrency ?? currency;
+  const bal = currency === 'GOLD' && displayCurrency
+    ? (displayCurrency === 'GBP' ? rawBal
+      : displayCurrency === 'EUR' ? rawBal * FX.GBP.EUR
+      : rawBal * FX.GBP.USD)
+    : rawBal;
   const items = [
     { label: 'Move Money',            action: 'moveMoney',       bg: '#EDE9FE', color: '#7C3AED',
       icon: <path d="M3 7h14M3 7l3-3M3 7l3 3M17 13H3M17 13l-3-3M17 13l-3 3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/> },
@@ -109,8 +116,8 @@ function CurrencyMenu({
       <div className="p-6 pb-10">
         <div className="flex items-center justify-between mb-5">
           <div>
-            <p className="text-2xl font-bold text-gray-900">{sym(currency)}{fmt(bal)}</p>
-            <p className="text-gray-400 text-sm mt-0.5">{currency} Account</p>
+            <p className="text-2xl font-bold text-gray-900">{sym(dispCur)}{fmt(bal)}</p>
+            <p className="text-gray-400 text-sm mt-0.5">{currency === 'GOLD' ? 'Gold Account' : `${currency} Account`}</p>
           </div>
           <span className="text-2xl">{FLAG[currency]}</span>
         </div>
@@ -688,7 +695,7 @@ export default function DashboardPage() {
 
   // Live balances — updated by FX exchanges
   const [balances, setBalances] = useState<Balances>(() =>
-    accountType === 'business' ? BUSINESS_BALANCES : { GBP: 0, EUR: 0, USD: 1500 }
+    accountType === 'business' ? BUSINESS_BALANCES : { GBP: 0, EUR: 0, USD: 1500, GOLD: 2850.00 }
   );
 
   const [totalCurrency, setTotalCurrency] = useState<'GBP' | 'EUR' | 'USD'>('GBP');
@@ -754,10 +761,17 @@ export default function DashboardPage() {
   const eurBal  = fmt(balances.EUR);
   const usdBal  = fmt(balances.USD);
   const adjGBP  = balances.GBP + addCount * 100;
+  // Gold stored as GBP equivalent; display in totalCurrency
+  const goldInGBP = balances.GOLD;
+  const goldDisplay = fmt(
+    totalCurrency === 'GBP' ? goldInGBP
+    : totalCurrency === 'EUR' ? goldInGBP * FX.GBP.EUR
+    : goldInGBP * FX.GBP.USD
+  );
   const totalBal = fmt(
-    totalCurrency === 'GBP' ? adjGBP + balances.EUR * FX.EUR.GBP + balances.USD * FX.USD.GBP
-    : totalCurrency === 'EUR' ? balances.EUR + adjGBP * FX.GBP.EUR + balances.USD * FX.USD.EUR
-    : balances.USD + adjGBP * FX.GBP.USD + balances.EUR * FX.EUR.USD
+    totalCurrency === 'GBP' ? adjGBP + balances.EUR * FX.EUR.GBP + balances.USD * FX.USD.GBP + goldInGBP
+    : totalCurrency === 'EUR' ? balances.EUR + adjGBP * FX.GBP.EUR + balances.USD * FX.USD.EUR + goldInGBP * FX.GBP.EUR
+    : balances.USD + adjGBP * FX.GBP.USD + balances.EUR * FX.EUR.USD + goldInGBP * FX.GBP.USD
   );
 
   if (loading) return (
@@ -788,6 +802,7 @@ export default function DashboardPage() {
           balances={balances}
           onAction={action => openAction(action, sheet.currency)}
           onClose={() => setSheet(null)}
+          displayCurrency={sheet.currency === 'GOLD' ? totalCurrency : undefined}
         />
       )}
       {sheet?.type === 'moveMoney' && (
@@ -938,6 +953,28 @@ export default function DashboardPage() {
               <div className="flex items-center gap-3">
                 <p className="font-bold text-gray-900 text-lg">${usdBal}</p>
                 <button className="text-gray-400 p-1" onClick={() => openMenu('USD')}>
+                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                    <circle cx="4" cy="9" r="1.5" fill="currentColor"/>
+                    <circle cx="9" cy="9" r="1.5" fill="currentColor"/>
+                    <circle cx="14" cy="9" r="1.5" fill="currentColor"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            {/* GOLD */}
+            <div className="p-4 flex items-center justify-between rounded-2xl border-2"
+              style={{ background: 'linear-gradient(135deg, rgba(212,160,23,0.08) 0%, rgba(245,210,50,0.08) 100%)', borderColor: '#D4A017' }}>
+              <div className="flex items-center gap-3">
+                <span className="text-2xl">🥇</span>
+                <div>
+                  <p className="font-semibold text-gray-900">Gold</p>
+                  <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold text-white" style={{ background: '#D4A017' }}>XAU</span>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <p className="font-bold text-gray-900 text-lg">{sym(totalCurrency)}{goldDisplay}</p>
+                <button className="text-gray-400 p-1" onClick={() => openMenu('GOLD')}>
                   <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
                     <circle cx="4" cy="9" r="1.5" fill="currentColor"/>
                     <circle cx="9" cy="9" r="1.5" fill="currentColor"/>
