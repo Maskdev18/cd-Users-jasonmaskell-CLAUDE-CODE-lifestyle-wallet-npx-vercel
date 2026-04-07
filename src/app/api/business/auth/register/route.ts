@@ -1,0 +1,85 @@
+import { NextRequest, NextResponse } from 'next/server';
+import bcrypt from 'bcryptjs';
+import { v4 as uuidv4 } from 'uuid';
+import { getBusinessAccountByEmail, saveBusinessAccount } from '@/lib/business-db';
+import { signBusinessToken, buildSessionCookie } from '@/lib/business-auth';
+import { BusinessAccount } from '@/types/business';
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const {
+      businessName,
+      businessType,
+      registrationNumber,
+      vatNumber,
+      email,
+      password,
+      phone,
+      approvalPhoneNumber,
+      address,
+      walletUserId,
+    } = body;
+
+    // Basic validation
+    if (!businessName || !email || !password || !phone || !walletUserId || !address || !businessType) {
+      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    }
+    if (password.length < 8) {
+      return NextResponse.json({ error: 'Password must be at least 8 characters' }, { status: 400 });
+    }
+
+    const existing = await getBusinessAccountByEmail(email);
+    if (existing) {
+      return NextResponse.json({ error: 'An account with this email already exists' }, { status: 409 });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+    const now = new Date().toISOString();
+
+    const account: BusinessAccount = {
+      id: `biz_${uuidv4()}`,
+      walletUserId,
+      businessName,
+      businessType,
+      registrationNumber: registrationNumber || undefined,
+      vatNumber: vatNumber || undefined,
+      email: email.toLowerCase(),
+      passwordHash,
+      phone,
+      approvalPhoneNumber: approvalPhoneNumber || phone,
+      address,
+      status: 'active', // sandbox: immediately active
+      kycStatus: 'verified', // sandbox: pre-verified
+      ifAccountIds: {},
+      notificationTokens: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    await saveBusinessAccount(account);
+
+    const token = await signBusinessToken({
+      businessId: account.id,
+      email: account.email,
+      businessName: account.businessName,
+      walletUserId: account.walletUserId,
+    });
+
+    const res = NextResponse.json({
+      success: true,
+      business: {
+        id: account.id,
+        businessName: account.businessName,
+        email: account.email,
+        status: account.status,
+        walletUserId: account.walletUserId,
+      },
+    });
+    res.headers.set('Set-Cookie', buildSessionCookie(token));
+    return res;
+  } catch (err) {
+    console.error('[business/register]', err);
+    return NextResponse.json({ error: 'Registration failed' }, { status: 500 });
+  }
+}

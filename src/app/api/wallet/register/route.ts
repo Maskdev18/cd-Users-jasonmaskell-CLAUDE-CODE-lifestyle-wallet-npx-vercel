@@ -8,6 +8,7 @@ import { v4 as uuidv4 } from 'uuid';
 import bcrypt from 'bcryptjs';
 import { SignJWT } from 'jose';
 import { syncWalletRegistration, createOnboardingDeal } from '@/lib/hubspot';
+import { createAffiliateProfile, recordReferral } from '@/lib/affiliate';
 import type { WalletUser } from '@/types/wallet';
 
 const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET!);
@@ -15,7 +16,7 @@ const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET!);
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { email, password, firstName, lastName, phone, country, preferredCurrency, marketingOptIn } = body;
+    const { email, password, firstName, lastName, phone, country, preferredCurrency, marketingOptIn, referralCode } = body;
 
     if (!email || !password || !firstName || !lastName) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
@@ -65,6 +66,18 @@ export async function POST(req: NextRequest) {
     // Create onboarding deal in HubSpot pipeline
     // (contactId would come from HubSpot response in production)
     // await createOnboardingDeal(hubspotContactId, user);
+
+    // Auto-create affiliate profile so every user gets their referral link immediately
+    await createAffiliateProfile(walletId);
+
+    // If a referral code was supplied, record the referral link
+    if (referralCode) {
+      await recordReferral({
+        affiliateCode: referralCode,
+        referredWalletUserId: walletId,
+        referredEmail: email,
+      });
+    }
 
     // Issue JWT session token
     const token = await new SignJWT({

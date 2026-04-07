@@ -693,6 +693,25 @@ export default function DashboardPage() {
       : 'personal')
   );
 
+  // Business payment approval badge
+  const [pendingApprovals, setPendingApprovals] = useState(0);
+  useEffect(() => {
+    const fetchApprovals = async () => {
+      try {
+        const res = await fetch('/api/wallet/business-approvals');
+        if (res.ok) {
+          const d = await res.json();
+          setPendingApprovals(d.approvals?.filter((a: { status: string; expiresAt: string }) =>
+            a.status === 'pending' && new Date(a.expiresAt) > new Date()
+          ).length || 0);
+        }
+      } catch {}
+    };
+    fetchApprovals();
+    const interval = setInterval(fetchApprovals, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
   // Live balances — updated by FX exchanges
   const [balances, setBalances] = useState<Balances>(() =>
     accountType === 'business' ? BUSINESS_BALANCES : { GBP: 0, EUR: 0, USD: 1500, GOLD: 2850.00 }
@@ -856,6 +875,22 @@ export default function DashboardPage() {
             </div>
             <div className="flex items-center gap-2">
               <button className="text-gray-600 text-sm font-medium">Help</button>
+              {/* Business approval notifications */}
+              <button
+                onClick={() => router.push('/approvals')}
+                className="relative w-9 h-9 flex items-center justify-center rounded-full bg-white shadow-card"
+                title="Business payment approvals"
+              >
+                <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                  <path d="M9 2a5 5 0 00-5 5v3l-1.5 2h13L14 10V7a5 5 0 00-5-5z" stroke="#1A1A1A" strokeWidth="1.5" strokeLinejoin="round"/>
+                  <path d="M7 14a2 2 0 004 0" stroke="#1A1A1A" strokeWidth="1.5" strokeLinecap="round"/>
+                </svg>
+                {pendingApprovals > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+                    {pendingApprovals > 9 ? '9+' : pendingApprovals}
+                  </span>
+                )}
+              </button>
               <button onClick={() => router.push('/profile')}
                 className="w-9 h-9 flex items-center justify-center rounded-full bg-white shadow-card">
                 <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
@@ -1079,6 +1114,31 @@ export default function DashboardPage() {
                 <path d="M7 5l4 4-4 4" stroke="rgba(255,255,255,0.5)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
               </svg>
             </button>
+          </div>
+
+          {/* Refer & Earn banner */}
+          <div className="px-5 mb-6">
+            <Link
+              href="/referrals"
+              className="w-full rounded-2xl p-4 flex items-center justify-between block"
+              style={{ background: 'linear-gradient(135deg, #312e81 0%, #4c1d95 50%, #6d28d9 100%)' }}
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: 'rgba(167,139,250,0.25)' }}>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+                  </svg>
+                </div>
+                <div className="text-left">
+                  <p className="font-bold text-white text-sm">Refer & Earn</p>
+                  <p className="text-xs" style={{ color: 'rgba(255,255,255,0.65)' }}>Earn 5% of fees from friends you invite</p>
+                </div>
+              </div>
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <path d="M7 5l4 4-4 4" stroke="rgba(255,255,255,0.5)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+            </Link>
           </div>
 
           {/* Loyalty modal */}

@@ -10,6 +10,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { createOutgoingTransfer } from '@/lib/integrated-finance';
 import { syncTransactionToHubSpot } from '@/lib/hubspot';
 import { calculatePointsEarned, applyEarnedPoints } from '@/lib/loyalty';
+import { recordCommissionIfReferred } from '@/lib/affiliate';
 import type { Currency } from '@/types/wallet';
 
 const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET!);
@@ -18,7 +19,8 @@ export async function POST(req: NextRequest) {
   try {
     const token = req.cookies.get('wallet_session')?.value;
     if (!token) return NextResponse.json({ error: 'Unauthorised' }, { status: 401 });
-    await jwtVerify(token, JWT_SECRET);
+    const { payload } = await jwtVerify(token, JWT_SECRET);
+    const walletId = payload.walletId as string;
 
     const {
       accountId,          // IF account ID (GBP or EUR)
@@ -88,6 +90,14 @@ export async function POST(req: NextRequest) {
       newPoints,
       newTier
     );
+
+    // Fire-and-forget: credit 5% of fees to the affiliate who referred this user (if any)
+    recordCommissionIfReferred({
+      referredWalletUserId: walletId,
+      transactionId: transfer.id,
+      amountMinorUnits: amount,
+      currency,
+    }).catch((err) => console.warn('[affiliate/commission]', err));
 
     return NextResponse.json({
       success:       true,
