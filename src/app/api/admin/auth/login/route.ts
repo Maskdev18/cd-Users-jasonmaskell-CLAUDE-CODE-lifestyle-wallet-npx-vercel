@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { getAdminByEmail, appendAuditEntry } from '@/lib/admin-db';
+import { getAdminByEmail, saveAdminUser, appendAuditEntry } from '@/lib/admin-db';
 import { signAdminToken, buildAdminSessionCookie } from '@/lib/admin-auth';
 
 export async function POST(req: NextRequest) {
@@ -21,8 +21,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     }
 
-    // Update lastLoginAt
-    const { saveAdminUser } = await import('@/lib/admin-db');
     await saveAdminUser({ ...user, lastLoginAt: new Date().toISOString() });
 
     const token = await signAdminToken({
@@ -46,7 +44,8 @@ export async function POST(req: NextRequest) {
     });
     res.headers.set('Set-Cookie', buildAdminSessionCookie(token));
     return res;
-  } catch {
+  } catch (err) {
+    console.error('[admin/auth/login]', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

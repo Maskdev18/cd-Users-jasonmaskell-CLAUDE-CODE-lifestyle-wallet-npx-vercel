@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { getAdminSession } from '@/lib/admin-auth';
-import { getAdminUsers, saveAdminUser } from '@/lib/admin-db';
+import { getAdminUsers, getAdminByEmail, saveAdminUser, appendAuditEntry } from '@/lib/admin-db';
 import { ROLE_PERMISSIONS } from '@/types/admin';
 import type { AdminRole } from '@/types/admin';
 
 const VALID_ROLES: AdminRole[] = ['SUPER_ADMIN', 'FINANCE', 'COMPLIANCE', 'OPERATIONS', 'SUPPORT'];
 
-// GET — list all admin users (SUPER_ADMIN only)
+// GET — list all admin users
 export async function GET() {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: 'Unauthorised' }, { status: 401 });
@@ -16,7 +16,6 @@ export async function GET() {
   }
 
   const users = await getAdminUsers();
-  // Never return password hashes
   return NextResponse.json({
     users: users.map(({ passwordHash: _, ...u }) => u),
   });
@@ -42,7 +41,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Password must be at least 8 characters' }, { status: 400 });
   }
 
-  const existing = await import('@/lib/admin-db').then(m => m.getAdminByEmail(email));
+  const existing = await getAdminByEmail(email);
   if (existing) {
     return NextResponse.json({ error: 'An admin with that email already exists' }, { status: 409 });
   }
@@ -61,14 +60,14 @@ export async function POST(req: NextRequest) {
     createdBy: session.adminId,
   });
 
-  await import('@/lib/admin-db').then(m => m.appendAuditEntry({
+  await appendAuditEntry({
     id: `audit-${Date.now()}`,
     adminId: session.adminId,
     adminEmail: session.email,
     action: 'CREATE_ADMIN_USER',
     detail: `Created ${role} account for ${email}`,
     ts: new Date().toISOString(),
-  }));
+  });
 
   return NextResponse.json({ ok: true, id });
 }
