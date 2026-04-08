@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getAdminSession } from '@/lib/admin-auth';
 import { getBusinessAccounts, getApprovals, getPaymentBatches } from '@/lib/business-db';
 import { getAdminUsers, getAuditLog } from '@/lib/admin-db';
+import { getLiveBalances } from '@/lib/integrated-finance';
 
 export async function GET() {
   const session = await getAdminSession();
@@ -14,6 +15,29 @@ export async function GET() {
     getAdminUsers(),
     getAuditLog(),
   ]);
+
+  // Total funds held — sum live GBP + EUR balances across all business accounts
+  // (wallet user balances will be added here once wallet DB is wired up)
+  let totalGbpHeld = 0;
+  let totalEurHeld = 0;
+  let balanceFetchError = false;
+
+  await Promise.all(
+    businesses
+      .filter((b) => b.ifAccountIds?.GBP && b.ifAccountIds?.EUR)
+      .map(async (b) => {
+        try {
+          const balances = await getLiveBalances(
+            b.ifAccountIds.GBP!,
+            b.ifAccountIds.EUR!,
+          );
+          totalGbpHeld += balances.gbp ?? 0;
+          totalEurHeld += balances.eur ?? 0;
+        } catch {
+          balanceFetchError = true;
+        }
+      }),
+  );
 
   const pendingApprovals = approvals.filter((a) => a.status === 'pending').length;
   const totalBatchVolume = batches
@@ -51,5 +75,8 @@ export async function GET() {
     pendingCommissions,
     adminUsers: admins.filter((a) => a.active).length,
     recentActivity,
+    totalGbpHeld,
+    totalEurHeld,
+    balanceFetchError,
   });
 }

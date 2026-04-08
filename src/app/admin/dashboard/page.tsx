@@ -10,6 +10,7 @@ import {
   TrendingUp,
   Users,
   Activity,
+  Landmark,
 } from 'lucide-react';
 
 interface Stats {
@@ -20,6 +21,9 @@ interface Stats {
   affiliateCount: number;
   pendingCommissions: number;
   adminUsers: number;
+  totalGbpHeld: number;
+  totalEurHeld: number;
+  balanceFetchError: boolean;
   recentActivity: {
     action: string;
     adminEmail: string;
@@ -105,6 +109,41 @@ export default function AdminDashboardPage() {
       {/* Stats grid */}
       {stats ? (
         <>
+          {/* Total Funds Under Management — full-width hero card */}
+          <div className={`rounded-xl border p-5 mb-6 ${stats.balanceFetchError ? 'bg-slate-900 border-slate-700' : 'bg-slate-900 border-amber-500/30'}`}>
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-slate-400 text-xs font-medium uppercase tracking-wide mb-1">
+                  Total Funds Under Management
+                </p>
+                {stats.balanceFetchError ? (
+                  <p className="text-slate-500 text-sm">Could not fetch live balances — check IF API credentials</p>
+                ) : (
+                  <div className="flex items-baseline gap-6 mt-1">
+                    <div>
+                      <span className="text-3xl font-bold text-white">
+                        £{(stats.totalGbpHeld / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                      <span className="text-slate-400 text-sm ml-2">GBP</span>
+                    </div>
+                    <div>
+                      <span className="text-2xl font-bold text-slate-300">
+                        €{(stats.totalEurHeld / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                      <span className="text-slate-400 text-sm ml-2">EUR</span>
+                    </div>
+                  </div>
+                )}
+                <p className="text-slate-500 text-xs mt-2">
+                  Live balances across all business accounts · Wallet user balances coming soon
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-amber-500/10 text-amber-400 shrink-0">
+                <Landmark size={24} />
+              </div>
+            </div>
+          </div>
+
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
             <StatCard
               label="Business Accounts"
