@@ -20,6 +20,7 @@ const kv = new Redis({
   token: process.env.UPSTASH_REDIS_REST_TOKEN!,
 });
 import type { AffiliateProfile, AffiliateReferral, AffiliateCommission } from '@/types/affiliate';
+import type { WhitelistedPayee } from '@/types/compliance';
 import {
   BusinessAccount,
   BulkPaymentBatch,
@@ -133,21 +134,32 @@ export async function getPendingApprovalsByWalletUser(walletUserId: string): Pro
   const now = new Date().toISOString();
 
   return (approvals.filter(Boolean) as ApprovalRequest[])
-    .filter((a) => a.status === 'pending' && a.expiresAt > now)
+    .filter((a) => {
+      if (!['pending', 'partially_approved'].includes(a.status)) return false;
+      if (a.expiresAt <= now) return false;
+      const canApprove = a.walletUserId === walletUserId || a.additionalSignatories?.includes(walletUserId);
+      if (!canApprove) return false;
+      const alreadyApproved = a.approvals?.some((ap) => ap.walletUserId === walletUserId);
+      return !alreadyApproved;
+    })
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }
 
 export async function saveApproval(approval: ApprovalRequest): Promise<void> {
+  const allSignatories = [approval.walletUserId, ...(approval.additionalSignatories || [])];
+  const isPending = ['pending', 'partially_approved'].includes(approval.status);
+
   const ops: Promise<unknown>[] = [
     kv.set(`lm:biz:approval:${approval.id}`, approval),
     kv.set(`lm:biz:approval:batch:${approval.batchId}`, approval.id),
   ];
 
-  if (approval.status === 'pending') {
-    ops.push(kv.sadd(`lm:biz:approval:pending:${approval.walletUserId}`, approval.id));
-  } else {
-    // Remove from pending set once resolved
-    ops.push(kv.srem(`lm:biz:approval:pending:${approval.walletUserId}`, approval.id));
+  for (const uid of allSignatories) {
+    if (isPending) {
+      ops.push(kv.sadd(`lm:biz:approval:pending:${uid}`, approval.id));
+    } else {
+      ops.push(kv.srem(`lm:biz:approval:pending:${uid}`, approval.id));
+    }
   }
 
   await Promise.all(ops);
@@ -291,4 +303,31 @@ export async function saveAffiliateCommission(commission: AffiliateCommission): 
   const existing = await kv.get(`lm:aff:commission:${commission.id}`);
   await kv.set(`lm:aff:commission:${commission.id}`, commission);
   if (!existing) await kv.lpush(listKey, commission.id);
+}
+
+// ─── Whitelist ────────────────────────────────────────────────────────────────
+// Key scheme:
+//   lm:biz:whitelist:{id}           → WhitelistedPayee JSON
+//   lm:biz:whitelists:{businessId}  → set of whitelist entry ids
+
+export async function getWhitelistedPayees(businessId: string): Promise<WhitelistedPayee[]> {
+  const ids = await kv.smembers<string[]>(`lm:biz:whitelists:${businessId}`);
+  if (!ids || ids.length === 0) return [];
+  const items = await Promise.all(ids.map((id) => kv.get<WhitelistedPayee>(`lm:biz:whitelist:${id}`)));
+  return (items.filter(Boolean) as WhitelistedPayee[]).sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  );
+}
+
+export async function saveWhitelistedPayee(payee: WhitelistedPayee): Promise<void> {
+  await kv.set(`lm:biz:whitelist:${payee.id}`, payee);
+  await kv.sadd(`lm:biz:whitelists:${payee.businessId}`, payee.id);
+}
+
+export async function deleteWhitelistedPayee(id: string, businessId: string): Promise<boolean> {
+  const payee = await kv.get<WhitelistedPayee>(`lm:biz:whitelist:${id}`);
+  if (!payee || payee.businessId !== businessId) return false;
+  await kv.del(`lm:biz:whitelist:${id}`);
+  await kv.srem(`lm:biz:whitelists:${businessId}`, id);
+  return true;
 }

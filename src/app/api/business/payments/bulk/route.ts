@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { v4 as uuidv4 } from 'uuid';
 import { getBusinessSession } from '@/lib/business-auth';
-import { getBusinessAccountById, savePaymentBatch, saveApproval } from '@/lib/business-db';
+import { getBusinessAccountById, savePaymentBatch, saveApproval, getWhitelistedPayees } from '@/lib/business-db';
 import { parseCSV, parseExcel, validateAndTransform } from '@/lib/bulk-payment-parser';
 import { notifyApprovalRequired } from '@/lib/business-notifications';
 import { BulkPaymentBatch, ApprovalRequest } from '@/types/business';
@@ -64,8 +64,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Maximum 500 payments per batch' }, { status: 400 });
     }
 
+    // Fetch whitelist if enabled
+    const whitelist = account.whitelistEnabled ? await getWhitelistedPayees(session.businessId) : [];
+
     // Validate and transform rows
-    const { payments, errors, totalAmount, currency } = validateAndTransform(rows, batchId);
+    const { payments, errors, totalAmount, currency } = validateAndTransform(rows, batchId, {
+      whitelist,
+      whitelistEnabled: account.whitelistEnabled,
+    });
 
     const hasCriticalErrors = errors.length > 0 && payments.length === 0;
     const status = hasCriticalErrors ? 'validation_failed' : 'pending_approval';
@@ -93,6 +99,9 @@ export async function POST(req: NextRequest) {
     let approvalId: string | undefined;
     if (payments.length > 0 && !hasCriticalErrors) {
       const expiry = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      const signatories = account.signatories?.map((s) => s.walletUserId) ?? [];
+      const minRequired = account.minApprovalsRequired ?? 1;
+
       const approval: ApprovalRequest = {
         id: `apr_${uuidv4()}`,
         batchId,
@@ -106,6 +115,9 @@ export async function POST(req: NextRequest) {
         status: 'pending',
         expiresAt: expiry,
         createdAt: now,
+        additionalSignatories: signatories,
+        minApprovalsRequired: minRequired,
+        approvals: [],
       };
 
       await saveApproval(approval);

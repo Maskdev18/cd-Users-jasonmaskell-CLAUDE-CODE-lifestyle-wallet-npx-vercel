@@ -22,6 +22,12 @@ interface PaymentLine {
   currency: string;
   reference: string;
   paymentType: string;
+  recipientWalletId?: string;
+}
+
+interface ApprovalRecord {
+  walletUserId: string;
+  approvedAt: string;
 }
 
 interface ApprovalRequest {
@@ -35,6 +41,8 @@ interface ApprovalRequest {
   expiresAt: string;
   createdAt: string;
   payments: PaymentLine[];
+  minApprovalsRequired?: number;
+  approvals?: ApprovalRecord[];
 }
 
 function fmt(minor: number, currency: string) {
@@ -51,22 +59,38 @@ function timeLeft(expiresAt: string) {
   return `${mins}m remaining`;
 }
 
-function ApprovalCard({ approval, onRespond }: {
+function ApprovalCard({ approval, myWalletId, onRespond }: {
   approval: ApprovalRequest;
+  myWalletId: string;
   onRespond: (id: string, action: 'approve' | 'reject', reason?: string) => Promise<void>;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [action, setAction] = useState<'idle' | 'approving' | 'rejecting' | 'done' | 'failed'>('idle');
+  const [actionMessage, setActionMessage] = useState('');
   const [rejectionReason, setRejectionReason] = useState('');
   const [showRejectInput, setShowRejectInput] = useState(false);
   const expired = new Date(approval.expiresAt) < new Date();
 
+  const selfDealingPayments = approval.payments.filter(
+    (p) => p.recipientWalletId && p.recipientWalletId === myWalletId,
+  );
+  const minRequired = approval.minApprovalsRequired ?? 1;
+  const approvedCount = approval.approvals?.length ?? 0;
+
   const handleApprove = async () => {
     setAction('approving');
     try {
-      await onRespond(approval.id, 'approve');
+      const res = await fetch(`/api/wallet/business-approvals/${approval.id}/approve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed');
+      setActionMessage(data.message || 'Approval submitted');
       setAction('done');
-    } catch {
+    } catch (err) {
+      setActionMessage(err instanceof Error ? err.message : 'Failed');
       setAction('failed');
     }
   };
@@ -107,6 +131,33 @@ function ApprovalCard({ approval, onRespond }: {
         </div>
       </div>
 
+      {/* Self-dealing warning */}
+      {selfDealingPayments.length > 0 && (
+        <div className="px-5 py-3 bg-red-50 border-b border-red-100 flex items-start gap-2">
+          <AlertTriangle size={15} className="text-red-500 flex-shrink-0 mt-0.5" />
+          <p className="text-xs text-red-700">
+            <span className="font-semibold">Self-dealing detected:</span>{' '}
+            {selfDealingPayments.length} payment{selfDealingPayments.length !== 1 ? 's' : ''} in this batch {selfDealingPayments.length !== 1 ? 'are' : 'is'} addressed to your own wallet and will be automatically blocked.
+          </p>
+        </div>
+      )}
+
+      {/* Dual approval progress */}
+      {minRequired > 1 && (
+        <div className="px-5 py-3 bg-purple-50 border-b border-purple-100">
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-xs font-medium text-purple-800">Dual approval required</span>
+            <span className="text-xs text-purple-600">{approvedCount}/{minRequired} approvals</span>
+          </div>
+          <div className="w-full bg-purple-100 rounded-full h-1.5">
+            <div
+              className="bg-purple-500 h-1.5 rounded-full transition-all"
+              style={{ width: `${Math.min((approvedCount / minRequired) * 100, 100)}%` }}
+            />
+          </div>
+        </div>
+      )}
+
       {/* Breakdown toggle */}
       {approval.payments.length > 0 && (
         <>
@@ -139,12 +190,12 @@ function ApprovalCard({ approval, onRespond }: {
         {action === 'done' ? (
           <div className="flex items-center justify-center gap-2 py-2 text-green-600">
             <CheckCircle2 size={18} />
-            <span className="text-sm font-medium">Response submitted</span>
+            <span className="text-sm font-medium">{actionMessage || 'Response submitted'}</span>
           </div>
         ) : action === 'failed' ? (
           <div className="flex items-center justify-center gap-2 py-2 text-red-600">
             <XCircle size={18} />
-            <span className="text-sm font-medium">Failed — please try again</span>
+            <span className="text-sm font-medium">{actionMessage || 'Failed — please try again'}</span>
           </div>
         ) : expired ? (
           <p className="text-center text-sm text-gray-400 py-2">This approval request has expired</p>
@@ -205,6 +256,7 @@ export default function ApprovalsPage() {
   const [approvals, setApprovals] = useState<ApprovalRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [myWalletId, setMyWalletId] = useState('');
 
   const loadApprovals = async () => {
     try {
@@ -227,8 +279,11 @@ export default function ApprovalsPage() {
   };
 
   useEffect(() => {
+    fetch('/api/wallet/me').then((r) => r.json()).then((d) => {
+      if (d.walletId) setMyWalletId(d.walletId);
+    }).catch(() => {});
     loadApprovals();
-    const interval = setInterval(loadApprovals, 15000); // Poll every 15s
+    const interval = setInterval(loadApprovals, 15000);
     return () => clearInterval(interval);
   }, []);
 
@@ -305,7 +360,7 @@ export default function ApprovalsPage() {
         ) : (
           <div className="space-y-4">
             {approvals.map((approval) => (
-              <ApprovalCard key={approval.id} approval={approval} onRespond={handleRespond} />
+              <ApprovalCard key={approval.id} approval={approval} myWalletId={myWalletId} onRespond={handleRespond} />
             ))}
           </div>
         )}

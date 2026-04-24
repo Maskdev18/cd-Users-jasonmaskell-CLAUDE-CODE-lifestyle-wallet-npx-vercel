@@ -10,7 +10,16 @@ import { createOutgoingTransfer } from './integrated-finance';
 async function executePayment(
   payment: BulkPayment,
   sourceAccountId: string,
+  approverWalletUserId?: string,
 ): Promise<{ success: boolean; ifTransferId?: string; failureReason?: string }> {
+  // Self-dealing block: reject if any approver's wallet matches the recipient
+  if (approverWalletUserId && payment.recipientWalletId === approverWalletUserId) {
+    return {
+      success: false,
+      failureReason: `Self-dealing blocked: approver cannot approve a payment to their own wallet`,
+    };
+  }
+
   try {
     // Sandbox: IF is in sandbox mode so this will return a mock transfer ID
     const result = await createOutgoingTransfer({
@@ -37,7 +46,7 @@ async function executePayment(
   }
 }
 
-export async function executeBatch(batchId: string): Promise<void> {
+export async function executeBatch(batchId: string, approverWalletUserId?: string): Promise<void> {
   const batch = await getPaymentBatchById(batchId);
   if (!batch) {
     console.error(`[payment-executor] Batch ${batchId} not found`);
@@ -68,7 +77,7 @@ export async function executeBatch(batchId: string): Promise<void> {
     if (payment.status !== 'pending') continue;
 
     payment.status = 'processing';
-    const result = await executePayment(payment, sourceAccountId);
+    const result = await executePayment(payment, sourceAccountId, approverWalletUserId);
 
     if (result.success) {
       payment.status = 'completed';

@@ -122,6 +122,9 @@ export async function POST(req: NextRequest) {
     status: 'pending',
     expiresAt: expiry,
     createdAt: now,
+    additionalSignatories: account.signatories?.map((s) => s.walletUserId) ?? [],
+    minApprovalsRequired: account.minApprovalsRequired ?? 1,
+    approvals: [],
   };
 
   await saveApproval(approval);

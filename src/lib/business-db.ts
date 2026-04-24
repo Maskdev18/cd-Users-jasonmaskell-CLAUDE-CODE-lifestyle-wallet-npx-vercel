@@ -15,6 +15,7 @@ import type {
   BusinessNotification,
   SavedPayee,
 } from '@/types/business';
+import type { WhitelistedPayee } from '@/types/compliance';
 
 function useRedis(): boolean {
   return !!process.env.UPSTASH_REDIS_REST_URL;
@@ -148,4 +149,18 @@ export async function savePayee(payee: SavedPayee): Promise<void> {
 
 export async function deletePayee(id: string): Promise<void> {
   return withFallback((a) => a.deletePayee(id));
+}
+
+// ─── Whitelist ────────────────────────────────────────────────────────────────
+
+export async function getWhitelistedPayees(businessId: string): Promise<WhitelistedPayee[]> {
+  return withFallback((a) => a.getWhitelistedPayees(businessId));
+}
+
+export async function saveWhitelistedPayee(payee: WhitelistedPayee): Promise<void> {
+  return withFallback((a) => a.saveWhitelistedPayee(payee));
+}
+
+export async function deleteWhitelistedPayee(id: string, businessId: string): Promise<boolean> {
+  return withFallback((a) => a.deleteWhitelistedPayee(id, businessId));
 }

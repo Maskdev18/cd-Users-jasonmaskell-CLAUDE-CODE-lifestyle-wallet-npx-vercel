@@ -53,6 +53,9 @@ export async function POST(req: NextRequest) {
       kycStatus: 'verified', // sandbox: pre-verified
       ifAccountIds: {},
       notificationTokens: [],
+      signatories: [],
+      minApprovalsRequired: 1,
+      whitelistEnabled: false,
       createdAt: now,
       updatedAt: now,
     };

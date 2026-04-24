@@ -50,7 +50,10 @@ export async function GET() {
           currency: p.currency,
           reference: p.reference,
           paymentType: p.paymentType,
+          recipientWalletId: p.recipientWalletId,
         })) || [],
+        minApprovalsRequired: approval.minApprovalsRequired ?? 1,
+        approvals: approval.approvals ?? [],
       };
     }),
   );

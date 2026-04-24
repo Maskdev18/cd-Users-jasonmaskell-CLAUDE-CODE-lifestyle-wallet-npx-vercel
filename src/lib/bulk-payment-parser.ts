@@ -1,4 +1,5 @@
 import { BulkPayment, ValidationError } from '@/types/business';
+import type { WhitelistedPayee } from '@/types/compliance';
 import { v4 as uuidv4 } from 'uuid';
 
 export interface ParseResult {
@@ -77,9 +78,27 @@ export async function parseExcel(buffer: Buffer): Promise<Array<{ rowNumber: num
 
 // ─── Validation & Transform ───────────────────────────────────────────────────
 
+function isWhitelisted(payment: BulkPayment, whitelist: WhitelistedPayee[]): boolean {
+  return whitelist.some((w) => {
+    if (w.paymentType !== payment.paymentType) return false;
+    if (payment.paymentType === 'faster_payments') {
+      return w.accountNumber === payment.recipientAccountNumber && w.sortCode === payment.recipientSortCode;
+    }
+    if (payment.paymentType === 'sepa') {
+      return w.iban === payment.recipientIBAN;
+    }
+    if (payment.paymentType === 'wallet_transfer') {
+      return (payment.recipientWalletId && w.walletId === payment.recipientWalletId) ||
+        (payment.recipientEmail && w.walletId === payment.recipientEmail);
+    }
+    return false;
+  });
+}
+
 export function validateAndTransform(
   rows: Array<{ rowNumber: number; data: Record<string, string> }>,
   batchId: string,
+  options?: { whitelist?: WhitelistedPayee[]; whitelistEnabled?: boolean },
 ): ParseResult {
   const payments: BulkPayment[] = [];
   const errors: ValidationError[] = [];
@@ -170,9 +189,8 @@ export function validateAndTransform(
     }
 
     const amountMinor = Math.round(amount * 100);
-    totalAmount += amountMinor;
 
-    payments.push({
+    const payment: BulkPayment = {
       id: uuidv4(),
       batchId,
       rowNumber,
@@ -189,7 +207,17 @@ export function validateAndTransform(
       description: data.description || undefined,
       paymentType,
       status: 'pending',
-    });
+    };
+
+    if (options?.whitelistEnabled && options.whitelist?.length) {
+      if (!isWhitelisted(payment, options.whitelist)) {
+        errors.push({ row: rowNumber, field: 'recipient', message: `Recipient not on the approved whitelist` });
+        continue;
+      }
+    }
+
+    totalAmount += amountMinor;
+    payments.push(payment);
   }
 
   return { payments, errors, totalAmount, currency: batchCurrency || 'GBP' };

@@ -12,6 +12,7 @@ import {
   SavedPayee,
 } from '@/types/business';
 import type { AffiliateProfile, AffiliateReferral, AffiliateCommission } from '@/types/affiliate';
+import type { WhitelistedPayee } from '@/types/compliance';
 
 // On Vercel (read-only CWD), write to /tmp instead
 const DATA_DIR = process.env.VERCEL
@@ -102,7 +103,14 @@ export async function getApprovalByBatchId(batchId: string): Promise<ApprovalReq
 export async function getPendingApprovalsByWalletUser(walletUserId: string): Promise<ApprovalRequest[]> {
   const now = new Date().toISOString();
   return (await getApprovals())
-    .filter((a) => a.walletUserId === walletUserId && a.status === 'pending' && a.expiresAt > now)
+    .filter((a) => {
+      if (!['pending', 'partially_approved'].includes(a.status)) return false;
+      if (a.expiresAt <= now) return false;
+      const canApprove = a.walletUserId === walletUserId || a.additionalSignatories?.includes(walletUserId);
+      if (!canApprove) return false;
+      const alreadyApproved = a.approvals?.some((ap) => ap.walletUserId === walletUserId);
+      return !alreadyApproved;
+    })
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }
 
@@ -170,6 +178,28 @@ export async function savePayee(payee: SavedPayee): Promise<void> {
 export async function deletePayee(id: string): Promise<void> {
   const all = read<SavedPayee[]>('saved-payees.json', []);
   write('saved-payees.json', all.filter((p) => p.id !== id));
+}
+
+// ─── Whitelist ────────────────────────────────────────────────────────────────
+
+export async function getWhitelistedPayees(businessId: string): Promise<WhitelistedPayee[]> {
+  return read<WhitelistedPayee[]>('whitelisted-payees.json', []).filter((p) => p.businessId === businessId);
+}
+
+export async function saveWhitelistedPayee(payee: WhitelistedPayee): Promise<void> {
+  const all = read<WhitelistedPayee[]>('whitelisted-payees.json', []);
+  const idx = all.findIndex((p) => p.id === payee.id);
+  if (idx >= 0) all[idx] = payee; else all.push(payee);
+  write('whitelisted-payees.json', all);
+}
+
+export async function deleteWhitelistedPayee(id: string, businessId: string): Promise<boolean> {
+  const all = read<WhitelistedPayee[]>('whitelisted-payees.json', []);
+  const idx = all.findIndex((p) => p.id === id && p.businessId === businessId);
+  if (idx < 0) return false;
+  all.splice(idx, 1);
+  write('whitelisted-payees.json', all);
+  return true;
 }
 
 // ─── Affiliate Profiles ───────────────────────────────────────────────────────

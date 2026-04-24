@@ -24,6 +24,10 @@ export interface BusinessAccount {
   };
   approvalPhoneNumber: string;
   notificationTokens: string[];
+  // Governance
+  signatories: Array<{ walletUserId: string; name: string; addedAt: string }>;
+  minApprovalsRequired: number; // 1 = single approval, 2 = dual approval
+  whitelistEnabled: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -95,12 +99,15 @@ export interface ApprovalRequest {
   batchId: string;
   businessAccountId: string;
   businessName: string;
-  walletUserId: string;
+  walletUserId: string; // primary authorised approver
+  additionalSignatories: string[]; // extra walletUserIds who can also approve
+  minApprovalsRequired: number;
+  approvals: Array<{ walletUserId: string; approvedAt: string }>; // collected sign-offs
   totalAmount: number;
   totalPayments: number;
   currency: 'GBP' | 'EUR';
   approvalToken: string;
-  status: 'pending' | 'approved' | 'rejected' | 'expired';
+  status: 'pending' | 'partially_approved' | 'approved' | 'rejected' | 'expired';
   notificationSentAt?: string;
   respondedAt?: string;
   expiresAt: string;
