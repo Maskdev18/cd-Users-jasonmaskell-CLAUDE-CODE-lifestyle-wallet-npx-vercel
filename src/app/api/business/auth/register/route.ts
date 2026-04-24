@@ -79,7 +79,8 @@ export async function POST(req: NextRequest) {
     res.headers.set('Set-Cookie', buildSessionCookie(token));
     return res;
   } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
     console.error('[business/register]', err);
-    return NextResponse.json({ error: 'Registration failed' }, { status: 500 });
+    return NextResponse.json({ error: 'Registration failed', detail: msg }, { status: 500 });
   }
 }
