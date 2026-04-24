@@ -16,6 +16,7 @@ import {
   X,
   User,
   Send,
+  Zap,
 } from 'lucide-react';
 
 interface BusinessInfo {
@@ -30,6 +31,7 @@ const NAV_ITEMS = [
   { href: '/business/payments/new', label: 'New Payment', icon: Send },
   { href: '/business/payments', label: 'Payment History', icon: CreditCard },
   { href: '/business/payments/bulk-upload', label: 'Bulk Upload', icon: Upload },
+  { href: '/business/pos', label: 'Point of Sale', icon: Zap },
 ];
 
 export default function BusinessLayout({ children }: { children: React.ReactNode }) {

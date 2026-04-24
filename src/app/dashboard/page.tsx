@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
+import { QRCodeSVG } from 'qrcode.react';
 import type { WalletUser, Transaction, Currency } from '@/types/wallet';
 
 // ─── Utility ──────────────────────────────────────────────────────────────────
@@ -645,6 +646,40 @@ function FeesSheet({ currency, onClose }: { currency: string; onClose: () => voi
 
 // ─── QR Scanner Modal ─────────────────────────────────────────────────────────
 
+function MyQRModal({ user, onClose }: { user: WalletUser; onClose: () => void }) {
+  const qrValue = `lifestyle://wallet?userId=${user.id}&name=${encodeURIComponent(user.firstName + ' ' + user.lastName)}`;
+
+  function copyLink() {
+    navigator.clipboard.writeText(qrValue);
+    toast.success('Payment link copied!');
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col justify-end" style={{ background: 'rgba(0,0,0,0.65)' }} onClick={onClose}>
+      <div className="bg-white rounded-t-3xl p-6 pb-10" onClick={(e) => e.stopPropagation()}>
+        <div className="w-10 h-1 rounded-full bg-gray-200 mx-auto mb-5" />
+        <h2 className="text-center text-lg font-bold text-gray-900 mb-1">My Payment QR</h2>
+        <p className="text-center text-xs text-gray-400 mb-5">A business can scan this to request payment from you</p>
+        <div className="flex justify-center mb-4">
+          <div className="p-3 rounded-2xl bg-white shadow-lg border border-gray-100">
+            <QRCodeSVG value={qrValue} size={220} level="H" includeMargin />
+          </div>
+        </div>
+        <p className="text-center font-semibold text-gray-900 mb-4">{user.firstName} {user.lastName}</p>
+        <button
+          onClick={copyLink}
+          className="w-full py-3 rounded-xl border border-gray-200 text-gray-700 font-semibold text-sm mb-3"
+        >
+          Copy Payment Link
+        </button>
+        <button onClick={onClose} className="w-full py-3 rounded-xl bg-gray-100 text-gray-700 font-semibold text-sm">
+          Close
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function QrScanModal({ onClose }: { onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-50 flex flex-col justify-end" style={{ background: 'rgba(0,0,0,0.7)' }}>
@@ -685,6 +720,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setTab]   = useState<'home' | 'payments' | 'spending' | 'cards'>('home');
   const [showQr, setShowQr]   = useState(false);
+  const [showMyQR, setShowMyQR] = useState(false);
   const [addCount, setAddCount] = useState(0);
   const [sheet, setSheet]     = useState<ActiveSheet | null>(null);
   const [accountType] = useState<'personal' | 'business'>(() =>
@@ -822,6 +858,7 @@ export default function DashboardPage() {
     <div className="app-shell min-h-screen pb-20">
 
       {showQr && <QrScanModal onClose={() => setShowQr(false)} />}
+      {showMyQR && user && <MyQRModal user={user} onClose={() => setShowMyQR(false)} />}
 
       {/* ── Sheets ── */}
       {sheet?.type === 'menu' && (
@@ -1045,7 +1082,7 @@ export default function DashboardPage() {
             <ActionTile
               icon={<svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M11 18V4M4 11l7 7 7-7" stroke="#EF4444" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>}
               label="Request Payment"
-              onClick={() => toast('Share your QR code to request payment')}
+              onClick={() => setShowMyQR(true)}
             />
             <ActionTile
               icon={<svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="3" width="6" height="6" rx="1" stroke="#F5A623" strokeWidth="1.8"/><rect x="13" y="3" width="6" height="6" rx="1" stroke="#F5A623" strokeWidth="1.8"/><rect x="3" y="13" width="6" height="6" rx="1" stroke="#F5A623" strokeWidth="1.8"/><path d="M13 13h2v2h-2zM17 13v2M15 17h2v2h2" stroke="#F5A623" strokeWidth="1.5" strokeLinecap="round"/></svg>}
