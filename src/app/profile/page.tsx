@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -556,6 +556,23 @@ function SettingsSection({ onBack, onNavigate }: { onBack: () => void; onNavigat
 export default function ProfilePage() {
   const router = useRouter();
   const [section, setSection] = useState<Section>('main');
+  const [walletId, setWalletId] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/wallet/me')
+      .then((r) => r.json())
+      .then((d) => { if (d.user?.id) setWalletId(d.user.id); })
+      .catch(() => {});
+  }, []);
+
+  function copyWalletId() {
+    if (!walletId) return;
+    navigator.clipboard.writeText(walletId);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
   const [activeAccount, setActiveAccount] = useState<'personal' | 'business'>(() => {
     if (typeof window !== 'undefined') {
       return (localStorage.getItem('lw_active_account') as 'personal' | 'business') ?? 'personal';
@@ -649,6 +666,50 @@ export default function ProfilePage() {
             sublabel="CRS / FATCA reporting"
             onClick={() => setSection('taxResidency')}
           />
+        </div>
+
+        {/* Wallet Owner ID card */}
+        <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+          <div className="px-4 py-3.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5" style={{ background: 'rgba(245,166,35,0.1)' }}>
+                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                    <rect x="2" y="4" width="14" height="10" rx="1.5" stroke="#F5A623" strokeWidth="1.5"/>
+                    <path d="M2 7h14" stroke="#F5A623" strokeWidth="1.5"/>
+                    <circle cx="5.5" cy="11" r="1" fill="#F5A623"/>
+                  </svg>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-gray-900">Wallet Owner ID</p>
+                  <p className="text-xs text-gray-400 mt-0.5">Used when registering a business account</p>
+                  {walletId ? (
+                    <p className="text-xs font-mono text-gray-600 mt-1.5 break-all">{walletId}</p>
+                  ) : (
+                    <p className="text-xs text-gray-300 mt-1.5">Loading…</p>
+                  )}
+                </div>
+              </div>
+              <button
+                onClick={copyWalletId}
+                disabled={!walletId}
+                className="flex-shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-40"
+                style={{ background: copied ? 'rgba(34,197,94,0.1)' : 'rgba(245,166,35,0.1)', color: copied ? '#16a34a' : '#F5A623' }}
+              >
+                {copied ? (
+                  <>
+                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 6l2.5 2.5L10 3" stroke="#16a34a" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                    Copied
+                  </>
+                ) : (
+                  <>
+                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><rect x="4" y="4" width="7" height="7" rx="1" stroke="#F5A623" strokeWidth="1.2"/><path d="M3 8H2a1 1 0 01-1-1V2a1 1 0 011-1h5a1 1 0 011 1v1" stroke="#F5A623" strokeWidth="1.2" strokeLinecap="round"/></svg>
+                    Copy
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* Account switcher card */}
