@@ -3,15 +3,45 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Building2, Eye, EyeOff, ArrowRight, Loader2 } from 'lucide-react';
+import { Building2, Eye, EyeOff, ArrowRight, Loader2, User, Briefcase, Building } from 'lucide-react';
+import type { ComplianceTier } from '@/types/business';
 
 type Mode = 'login' | 'register';
 
-const BUSINESS_TYPES = [
-  { value: 'sole_trader', label: 'Sole Trader' },
-  { value: 'limited_company', label: 'Limited Company' },
-  { value: 'partnership', label: 'Partnership' },
-  { value: 'charity', label: 'Charity / Non-Profit' },
+interface TierOption {
+  value: ComplianceTier;
+  label: string;
+  description: string;
+  icon: React.ReactNode;
+  accentClass: string;
+  selectedClass: string;
+}
+
+const TIER_OPTIONS: TierOption[] = [
+  {
+    value: 'sole_trader',
+    label: 'Sole Trader',
+    description: 'Individual trading under their own name',
+    icon: <User size={20} />,
+    accentClass: 'text-emerald-600',
+    selectedClass: 'border-emerald-500 bg-emerald-50',
+  },
+  {
+    value: 'sme',
+    label: 'SME',
+    description: 'Small or medium-sized business',
+    icon: <Briefcase size={20} />,
+    accentClass: 'text-blue-600',
+    selectedClass: 'border-blue-500 bg-blue-50',
+  },
+  {
+    value: 'corporate',
+    label: 'Corporate',
+    description: 'Large company or group entity',
+    icon: <Building size={20} />,
+    accentClass: 'text-purple-600',
+    selectedClass: 'border-purple-500 bg-purple-50',
+  },
 ];
 
 export default function BusinessLoginPage() {
@@ -26,13 +56,22 @@ export default function BusinessLoginPage() {
   const [password, setPassword] = useState('');
 
   // Register fields
+  const [complianceTier, setComplianceTier] = useState<ComplianceTier>('sme');
   const [businessName, setBusinessName] = useState('');
-  const [businessType, setBusinessType] = useState('limited_company');
   const [phone, setPhone] = useState('');
   const [walletUserId, setWalletUserId] = useState('');
   const [addressLine1, setAddressLine1] = useState('');
   const [city, setCity] = useState('');
   const [postcode, setPostcode] = useState('');
+  // SME / Corporate extras
+  const [companyNumber, setCompanyNumber] = useState('');
+  const [taxCode, setTaxCode] = useState('');
+  const [regAddrLine1, setRegAddrLine1] = useState('');
+  const [regCity, setRegCity] = useState('');
+  const [regPostcode, setRegPostcode] = useState('');
+  const [sameAddress, setSameAddress] = useState(true);
+
+  const isOrgTier = complianceTier === 'sme' || complianceTier === 'corporate';
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,12 +98,22 @@ export default function BusinessLoginPage() {
     setLoading(true);
     setError('');
     try {
+      const registeredAddress = isOrgTier
+        ? sameAddress
+          ? { line1: addressLine1, city, postcode, country: 'GB' }
+          : { line1: regAddrLine1, city: regCity, postcode: regPostcode, country: 'GB' }
+        : undefined;
+
       const res = await fetch('/api/business/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           businessName,
-          businessType,
+          complianceTier,
+          businessType: complianceTier === 'sole_trader' ? 'sole_trader' : 'limited_company',
+          companyNumber: isOrgTier ? companyNumber || undefined : undefined,
+          taxCode: isOrgTier ? taxCode || undefined : undefined,
+          registeredAddress,
           email,
           password,
           phone,
@@ -84,9 +133,8 @@ export default function BusinessLoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        {/* Card */}
+    <div className="min-h-screen flex items-center justify-center p-4 bg-slate-50">
+      <div className="w-full max-w-lg">
         <div className="bg-white rounded-2xl shadow-2xl overflow-hidden">
           {/* Header */}
           <div className="bg-slate-900 p-8 text-center">
@@ -131,31 +179,124 @@ export default function BusinessLoginPage() {
             <form onSubmit={mode === 'login' ? handleLogin : handleRegister} className="space-y-4">
               {mode === 'register' && (
                 <>
+                  {/* ── Tier selector ────────────────────────────── */}
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">Business Name</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-2">Account Type</label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {TIER_OPTIONS.map((t) => (
+                        <button
+                          key={t.value}
+                          type="button"
+                          onClick={() => setComplianceTier(t.value)}
+                          className={`flex flex-col items-center gap-1.5 p-3 rounded-xl border-2 transition-all text-center ${
+                            complianceTier === t.value
+                              ? `${t.selectedClass} ${t.accentClass}`
+                              : 'border-slate-200 text-slate-500 hover:border-slate-300'
+                          }`}
+                        >
+                          <span className={complianceTier === t.value ? t.accentClass : 'text-slate-400'}>
+                            {t.icon}
+                          </span>
+                          <span className="text-xs font-semibold leading-tight">{t.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-xs text-slate-400 mt-1.5">
+                      {TIER_OPTIONS.find((t) => t.value === complianceTier)?.description}
+                    </p>
+                  </div>
+
+                  {/* ── Business name ─────────────────────────────── */}
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      {complianceTier === 'sole_trader' ? 'Trading Name' : 'Business Name'}
+                    </label>
                     <input
                       type="text"
                       required
                       value={businessName}
                       onChange={(e) => setBusinessName(e.target.value)}
-                      placeholder="Acme Ltd"
+                      placeholder={complianceTier === 'sole_trader' ? 'e.g. Jane Smith Consulting' : 'Acme Ltd'}
                       className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">Business Type</label>
-                    <select
-                      value={businessType}
-                      onChange={(e) => setBusinessType(e.target.value)}
-                      className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 bg-white"
-                    >
-                      {BUSINESS_TYPES.map((t) => (
-                        <option key={t.value} value={t.value}>{t.label}</option>
-                      ))}
-                    </select>
-                  </div>
+                  {/* ── SME / Corporate extra fields ─────────────── */}
+                  {isOrgTier && (
+                    <div className="space-y-3 bg-slate-50 rounded-xl p-4 border border-slate-200">
+                      <p className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Company Details</p>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700 mb-1">
+                            Company Number <span className="text-slate-400 font-normal">(optional)</span>
+                          </label>
+                          <input
+                            type="text"
+                            value={companyNumber}
+                            onChange={(e) => setCompanyNumber(e.target.value)}
+                            placeholder="12345678"
+                            className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700 mb-1">
+                            Tax Code / UTR <span className="text-slate-400 font-normal">(optional)</span>
+                          </label>
+                          <input
+                            type="text"
+                            value={taxCode}
+                            onChange={(e) => setTaxCode(e.target.value)}
+                            placeholder="GB123456789"
+                            className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 bg-white"
+                          />
+                        </div>
+                      </div>
 
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Registered Address <span className="text-slate-400 font-normal">(optional)</span>
+                        </label>
+                        <label className="flex items-center gap-2 text-xs text-slate-500 mb-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={sameAddress}
+                            onChange={(e) => setSameAddress(e.target.checked)}
+                            className="rounded"
+                          />
+                          Same as trading address
+                        </label>
+                        {!sameAddress && (
+                          <div className="space-y-2">
+                            <input
+                              type="text"
+                              value={regAddrLine1}
+                              onChange={(e) => setRegAddrLine1(e.target.value)}
+                              placeholder="Registered address line 1"
+                              className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 bg-white"
+                            />
+                            <div className="grid grid-cols-2 gap-2">
+                              <input
+                                type="text"
+                                value={regCity}
+                                onChange={(e) => setRegCity(e.target.value)}
+                                placeholder="City"
+                                className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 bg-white"
+                              />
+                              <input
+                                type="text"
+                                value={regPostcode}
+                                onChange={(e) => setRegPostcode(e.target.value)}
+                                placeholder="Postcode"
+                                className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 bg-white"
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* ── Contact ───────────────────────────────────── */}
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1">Phone</label>
                     <input
@@ -168,6 +309,7 @@ export default function BusinessLoginPage() {
                     />
                   </div>
 
+                  {/* ── Wallet link ───────────────────────────────── */}
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1">
                       Wallet Owner ID
@@ -184,9 +326,12 @@ export default function BusinessLoginPage() {
                     <p className="text-xs text-slate-400 mt-1">Payments require approval from this wallet owner</p>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="col-span-2">
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Address</label>
+                  {/* ── Trading address ───────────────────────────── */}
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      {isOrgTier ? 'Trading Address' : 'Address'}
+                    </label>
+                    <div className="space-y-2">
                       <input
                         type="text"
                         required
@@ -195,26 +340,24 @@ export default function BusinessLoginPage() {
                         placeholder="123 High Street"
                         className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
                       />
-                    </div>
-                    <div>
-                      <input
-                        type="text"
-                        required
-                        value={city}
-                        onChange={(e) => setCity(e.target.value)}
-                        placeholder="City"
-                        className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
-                      />
-                    </div>
-                    <div>
-                      <input
-                        type="text"
-                        required
-                        value={postcode}
-                        onChange={(e) => setPostcode(e.target.value)}
-                        placeholder="Postcode"
-                        className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
-                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          required
+                          value={city}
+                          onChange={(e) => setCity(e.target.value)}
+                          placeholder="City"
+                          className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+                        />
+                        <input
+                          type="text"
+                          required
+                          value={postcode}
+                          onChange={(e) => setPostcode(e.target.value)}
+                          placeholder="Postcode"
+                          className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+                        />
+                      </div>
                     </div>
                   </div>
                 </>

@@ -11,9 +11,10 @@ async function executePayment(
   payment: BulkPayment,
   sourceAccountId: string,
   approverWalletUserId?: string,
+  skipSelfDealingCheck = false,
 ): Promise<{ success: boolean; ifTransferId?: string; failureReason?: string }> {
-  // Self-dealing block: reject if any approver's wallet matches the recipient
-  if (approverWalletUserId && payment.recipientWalletId === approverWalletUserId) {
+  // Self-dealing block: reject if approver's wallet matches the recipient (SME/Corporate only)
+  if (!skipSelfDealingCheck && approverWalletUserId && payment.recipientWalletId === approverWalletUserId) {
     return {
       success: false,
       failureReason: `Self-dealing blocked: approver cannot approve a payment to their own wallet`,
@@ -77,7 +78,9 @@ export async function executeBatch(batchId: string, approverWalletUserId?: strin
     if (payment.status !== 'pending') continue;
 
     payment.status = 'processing';
-    const result = await executePayment(payment, sourceAccountId, approverWalletUserId);
+    // Sole traders are exempt from the self-dealing block
+    const skipSelfDealing = account.complianceTier === 'sole_trader';
+    const result = await executePayment(payment, sourceAccountId, approverWalletUserId, skipSelfDealing);
 
     if (result.success) {
       payment.status = 'completed';

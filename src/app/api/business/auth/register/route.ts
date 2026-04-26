@@ -11,8 +11,12 @@ export async function POST(req: NextRequest) {
     const {
       businessName,
       businessType,
+      complianceTier,
       registrationNumber,
       vatNumber,
+      companyNumber,
+      taxCode,
+      registeredAddress,
       email,
       password,
       phone,
@@ -22,8 +26,11 @@ export async function POST(req: NextRequest) {
     } = body;
 
     // Basic validation
-    if (!businessName || !email || !password || !phone || !walletUserId || !address || !businessType) {
+    if (!businessName || !email || !password || !phone || !walletUserId || !address || !complianceTier) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    }
+    if (!['sole_trader', 'sme', 'corporate'].includes(complianceTier)) {
+      return NextResponse.json({ error: 'Invalid compliance tier' }, { status: 400 });
     }
     if (password.length < 8) {
       return NextResponse.json({ error: 'Password must be at least 8 characters' }, { status: 400 });
@@ -41,9 +48,13 @@ export async function POST(req: NextRequest) {
       id: `biz_${uuidv4()}`,
       walletUserId,
       businessName,
-      businessType,
+      businessType: businessType || (complianceTier === 'sole_trader' ? 'sole_trader' : 'limited_company'),
+      complianceTier,
       registrationNumber: registrationNumber || undefined,
       vatNumber: vatNumber || undefined,
+      companyNumber: companyNumber || undefined,
+      taxCode: taxCode || undefined,
+      registeredAddress: registeredAddress || undefined,
       email: email.toLowerCase(),
       passwordHash,
       phone,

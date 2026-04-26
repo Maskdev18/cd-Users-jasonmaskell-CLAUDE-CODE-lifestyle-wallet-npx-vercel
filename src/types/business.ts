@@ -1,10 +1,27 @@
+export type ComplianceTier = 'sole_trader' | 'sme' | 'corporate';
+
 export interface BusinessAccount {
   id: string;
   walletUserId: string; // The personal wallet owner who approves payments
   businessName: string;
+  /** Legacy detail type — e.g. limited_company, partnership, charity */
   businessType: 'sole_trader' | 'limited_company' | 'partnership' | 'charity';
+  /** Compliance tier selected at registration — drives governance rules */
+  complianceTier: ComplianceTier;
   registrationNumber?: string;
   vatNumber?: string;
+  /** Company number (Companies House etc.) — SME/Corporate only */
+  companyNumber?: string;
+  /** Tax code / UTR — SME/Corporate only */
+  taxCode?: string;
+  /** Registered legal address — SME/Corporate only */
+  registeredAddress?: {
+    line1: string;
+    line2?: string;
+    city: string;
+    postcode: string;
+    country: string;
+  };
   email: string;
   passwordHash: string;
   phone: string;
@@ -24,9 +41,9 @@ export interface BusinessAccount {
   };
   approvalPhoneNumber: string;
   notificationTokens: string[];
-  // Governance
+  // Governance (SME/Corporate only)
   signatories: Array<{ walletUserId: string; name: string; addedAt: string }>;
-  minApprovalsRequired: number; // 1 = single approval, 2 = dual approval
+  minApprovalsRequired: number; // 1 = single approval, 2+ = dual/multi approval
   whitelistEnabled: boolean;
   createdAt: string;
   updatedAt: string;

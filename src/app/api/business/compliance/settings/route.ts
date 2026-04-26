@@ -13,6 +13,9 @@ export async function GET() {
     signatories: account.signatories ?? [],
     minApprovalsRequired: account.minApprovalsRequired ?? 1,
     whitelistEnabled: account.whitelistEnabled ?? false,
+    complianceTier: account.complianceTier ?? 'sme',
+    companyNumber: account.companyNumber,
+    taxCode: account.taxCode,
   });
 }
 
