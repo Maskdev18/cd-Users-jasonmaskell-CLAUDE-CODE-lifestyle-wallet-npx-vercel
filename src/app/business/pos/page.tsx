@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { QrCode, ScanLine, Key, ArrowRight, Zap } from 'lucide-react';
+import { QrCode, ScanLine, Key, Ticket, ArrowRight, Zap } from 'lucide-react';
 
 const MODES = [
   {
@@ -21,6 +21,15 @@ const MODES = [
     color: 'bg-indigo-50 border-indigo-200',
     iconColor: 'bg-indigo-500',
     badge: 'Camera required',
+  },
+  {
+    href: '/business/pos/tickets',
+    icon: Ticket,
+    title: 'Sell Tickets',
+    desc: 'Create event tickets for customers. They\'re emailed a link to add the ticket directly to their Lifestyle Wallet.',
+    color: 'bg-teal-50 border-teal-200',
+    iconColor: 'bg-teal-500',
+    badge: null,
   },
   {
     href: '/business/pos/api-keys',

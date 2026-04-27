@@ -644,6 +644,151 @@ function FeesSheet({ currency, onClose }: { currency: string; onClose: () => voi
   );
 }
 
+// ─── Tickets Sheet ────────────────────────────────────────────────────────────
+
+interface WalletTicket {
+  id: string;
+  eventName: string;
+  eventDate: string;
+  eventVenue: string;
+  businessName: string;
+  price: number;
+  currency: string;
+  ticketRef: string;
+  status: 'claimed' | 'used' | 'unclaimed' | 'expired';
+}
+
+const SYM_T: Record<string, string> = { GBP: '£', EUR: '€', USD: '$' };
+
+function fmtEventDate(iso: string) {
+  return new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+const MOCK_TICKETS: WalletTicket[] = [
+  {
+    id: 't1',
+    eventName: 'Summer Music Festival',
+    eventDate: '2026-07-12',
+    eventVenue: 'Victoria Park, London',
+    businessName: 'Festival Events Ltd',
+    price: 8500,
+    currency: 'GBP',
+    ticketRef: 'TKT-M1A2B3',
+    status: 'claimed',
+  },
+  {
+    id: 't2',
+    eventName: 'Rooftop Comedy Night',
+    eventDate: '2026-05-03',
+    eventVenue: 'The Skylark Bar, Manchester',
+    businessName: 'Laugh Out Loud Ltd',
+    price: 2500,
+    currency: 'GBP',
+    ticketRef: 'TKT-N4C5D6',
+    status: 'claimed',
+  },
+];
+
+function TicketsSheet({ tickets, onClose }: { tickets: WalletTicket[]; onClose: () => void }) {
+  const active = tickets.filter((t) => t.status === 'claimed');
+  const used   = tickets.filter((t) => t.status === 'used');
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex flex-col justify-end"
+      style={{ background: 'rgba(0,0,0,0.55)' }}
+      onClick={onClose}
+    >
+      <div className="bg-white rounded-t-3xl max-h-[92vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="p-6 pb-10">
+          <div className="w-10 h-1 rounded-full bg-gray-200 mx-auto mb-5" />
+          <div className="flex items-center justify-between mb-5">
+            <div>
+              <h2 className="text-xl font-bold text-gray-900">My Tickets</h2>
+              <p className="text-sm text-gray-400 mt-0.5">{active.length} active · {used.length} used</p>
+            </div>
+            <button
+              className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 text-lg"
+              onClick={onClose}
+            >×</button>
+          </div>
+
+          {tickets.length === 0 && (
+            <div className="text-center py-12">
+              <div className="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-3">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                  <path d="M15 5l1.5-1.5A2.121 2.121 0 0119.5 6.5L18 8m-3-3l-9 9m3-3l-3 3m0 0L4.5 19.5 9 18l9-9m-6 0l3 3" stroke="#9CA3AF" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </div>
+              <p className="text-gray-400 text-sm">No tickets yet</p>
+              <p className="text-gray-300 text-xs mt-1">Tickets you purchase will appear here</p>
+            </div>
+          )}
+
+          <div className="space-y-3">
+            {tickets.map((ticket) => (
+              <div key={ticket.id} className="rounded-2xl overflow-hidden border border-gray-100 shadow-sm">
+                {/* Header band */}
+                <div
+                  className="px-4 py-3"
+                  style={{
+                    background: ticket.status === 'used'
+                      ? 'linear-gradient(135deg, #6B7280 0%, #9CA3AF 100%)'
+                      : 'linear-gradient(135deg, #0d9488 0%, #10b981 100%)',
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-white/70 text-[10px] font-medium uppercase tracking-wide">{ticket.businessName}</p>
+                      <p className="text-white font-bold text-base leading-tight mt-0.5">{ticket.eventName}</p>
+                    </div>
+                    {ticket.status === 'used' ? (
+                      <span className="px-2 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-semibold shrink-0">Used</span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-semibold shrink-0">Valid</span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Perforation */}
+                <div className="relative bg-white">
+                  <div className="absolute -left-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-gray-50" />
+                  <div className="absolute -right-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-gray-50" />
+                  <div className="mx-3 border-t border-dashed border-gray-200" />
+                </div>
+
+                {/* Body */}
+                <div className="bg-white px-4 py-3 grid grid-cols-2 gap-2.5">
+                  <div>
+                    <p className="text-[10px] text-gray-400 uppercase tracking-wide">Date</p>
+                    <p className="text-xs font-semibold text-gray-800 mt-0.5">{fmtEventDate(ticket.eventDate)}</p>
+                  </div>
+                  {ticket.eventVenue && (
+                    <div>
+                      <p className="text-[10px] text-gray-400 uppercase tracking-wide">Venue</p>
+                      <p className="text-xs font-semibold text-gray-800 mt-0.5">{ticket.eventVenue}</p>
+                    </div>
+                  )}
+                  <div>
+                    <p className="text-[10px] text-gray-400 uppercase tracking-wide">Price</p>
+                    <p className="text-xs font-semibold text-gray-800 mt-0.5">
+                      {SYM_T[ticket.currency] ?? ticket.currency}{(ticket.price / 100).toFixed(2)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] text-gray-400 uppercase tracking-wide">Ref</p>
+                    <p className="text-xs font-mono font-semibold text-gray-800 mt-0.5">{ticket.ticketRef}</p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── QR Scanner Modal ─────────────────────────────────────────────────────────
 
 function MyQRModal({ user, onClose }: { user: WalletUser; onClose: () => void }) {
@@ -756,6 +901,8 @@ export default function DashboardPage() {
   const [totalCurrency, setTotalCurrency] = useState<'GBP' | 'EUR' | 'USD'>('GBP');
   const [showTotalPicker, setShowTotalPicker] = useState(false);
   const [showLoyalty, setShowLoyalty] = useState(false);
+  const [showTickets, setShowTickets] = useState(false);
+  const [walletTickets, setWalletTickets] = useState<WalletTicket[]>(MOCK_TICKETS);
 
   const LOYALTY_POINTS = 8094;
   const loyaltyGBP = LOYALTY_POINTS * 0.005; // 0.5p each
@@ -794,6 +941,13 @@ export default function DashboardPage() {
       }
     })();
   }, [router]);
+
+  useEffect(() => {
+    fetch('/api/wallet/tickets')
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => { if (d?.tickets?.length) setWalletTickets(d.tickets); })
+      .catch(() => {});
+  }, []);
 
   function handleExchange(from: string, to: string, amount: number) {
     const rate = FX[from]?.[to] ?? 1;
@@ -859,6 +1013,7 @@ export default function DashboardPage() {
 
       {showQr && <QrScanModal onClose={() => setShowQr(false)} />}
       {showMyQR && user && <MyQRModal user={user} onClose={() => setShowMyQR(false)} />}
+      {showTickets && <TicketsSheet tickets={walletTickets} onClose={() => setShowTickets(false)} />}
 
       {/* ── Sheets ── */}
       {sheet?.type === 'menu' && (
@@ -1150,6 +1305,41 @@ export default function DashboardPage() {
               <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
                 <path d="M7 5l4 4-4 4" stroke="rgba(255,255,255,0.5)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
               </svg>
+            </button>
+          </div>
+
+          {/* My Tickets banner */}
+          <div className="px-5 mb-6">
+            <button
+              className="w-full rounded-2xl p-4 flex items-center justify-between"
+              style={{ background: 'linear-gradient(135deg, #0d9488 0%, #0f766e 50%, #065f46 100%)' }}
+              onClick={() => setShowTickets(true)}
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.2)' }}>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M15 5l1.5-1.5A2.121 2.121 0 0119.5 6.5L18 8m-3-3l-9 9m3-3l-3 3m0 0L4.5 19.5 9 18l9-9m-6 0l3 3"/>
+                  </svg>
+                </div>
+                <div className="text-left">
+                  <p className="font-bold text-white text-sm">My Tickets</p>
+                  <p className="text-xs" style={{ color: 'rgba(255,255,255,0.65)' }}>
+                    {walletTickets.filter(t => t.status === 'claimed').length > 0
+                      ? `${walletTickets.filter(t => t.status === 'claimed').length} active ticket${walletTickets.filter(t => t.status === 'claimed').length !== 1 ? 's' : ''} · Tap to view`
+                      : 'View & manage your event tickets'}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {walletTickets.filter(t => t.status === 'claimed').length > 0 && (
+                  <span className="w-6 h-6 rounded-full bg-white text-teal-700 text-xs font-bold flex items-center justify-center">
+                    {walletTickets.filter(t => t.status === 'claimed').length}
+                  </span>
+                )}
+                <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                  <path d="M7 5l4 4-4 4" stroke="rgba(255,255,255,0.5)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </div>
             </button>
           </div>
 
