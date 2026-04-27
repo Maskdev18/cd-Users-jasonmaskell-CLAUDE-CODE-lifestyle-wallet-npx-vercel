@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Building2, Eye, EyeOff, ArrowRight, Loader2, User, Briefcase, Building } from 'lucide-react';
@@ -50,6 +50,21 @@ export default function BusinessLoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [referralCode, setReferralCode] = useState<string | null>(null);
+  const [referrerName, setReferrerName] = useState<string | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('ref');
+    if (code && code.startsWith('BIZ-')) {
+      setReferralCode(code);
+      setMode('register');
+      fetch(`/api/affiliate/ref-info?code=${encodeURIComponent(code)}`)
+        .then(r => r.json())
+        .then(d => { if (d.found && d.displayName) setReferrerName(d.displayName); })
+        .catch(() => {});
+    }
+  }, []);
 
   // Login fields
   const [email, setEmail] = useState('');
@@ -120,6 +135,7 @@ export default function BusinessLoginPage() {
           walletUserId,
           approvalPhoneNumber: phone,
           address: { line1: addressLine1, city, postcode, country: 'GB' },
+          ...(referralCode ? { referralCode } : {}),
         }),
       });
       const data = await res.json();
@@ -177,6 +193,15 @@ export default function BusinessLoginPage() {
             )}
 
             <form onSubmit={mode === 'login' ? handleLogin : handleRegister} className="space-y-4">
+              {mode === 'register' && referrerName && (
+                <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-amber-300 bg-amber-50">
+                  <span className="text-xl">🏢</span>
+                  <div>
+                    <p className="text-sm font-semibold text-amber-900">Referred by {referrerName}</p>
+                    <p className="text-xs text-amber-700">You&apos;ve been invited to Lifestyle Money Business</p>
+                  </div>
+                </div>
+              )}
               {mode === 'register' && (
                 <>
                   {/* ── Tier selector ────────────────────────────── */}
