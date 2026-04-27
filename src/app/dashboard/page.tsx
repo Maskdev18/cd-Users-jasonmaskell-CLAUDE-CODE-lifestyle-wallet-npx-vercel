@@ -689,9 +689,122 @@ const MOCK_TICKETS: WalletTicket[] = [
   },
 ];
 
+function TicketDetail({ ticket, onBack, onClose }: { ticket: WalletTicket; onBack: () => void; onClose: () => void }) {
+  const qrValue = `lifestyle://ticket?ref=${ticket.ticketRef}&id=${ticket.id}`;
+  const isUsed  = ticket.status === 'used';
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex flex-col justify-end"
+      style={{ background: 'rgba(0,0,0,0.65)' }}
+      onClick={onClose}
+    >
+      <div
+        className="bg-white rounded-t-3xl flex flex-col overflow-y-auto"
+        style={{ maxHeight: '95vh' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="px-5 pt-5 pb-3 shrink-0">
+          <div className="w-10 h-1 rounded-full bg-gray-200 mx-auto mb-4" />
+          <div className="flex items-center gap-3">
+            <button
+              onClick={onBack}
+              className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center shrink-0"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path d="M10 3L5 8l5 5" stroke="#374151" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+            </button>
+            <h2 className="text-lg font-bold text-gray-900 flex-1 truncate">{ticket.eventName}</h2>
+            <button
+              onClick={onClose}
+              className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 text-lg shrink-0"
+            >×</button>
+          </div>
+        </div>
+
+        {/* Full ticket */}
+        <div className="px-5 pb-24">
+          <div className="rounded-3xl overflow-hidden shadow-lg border border-gray-100">
+            {/* Top band */}
+            <div
+              className="px-6 py-6"
+              style={{
+                background: isUsed
+                  ? 'linear-gradient(135deg, #6B7280 0%, #9CA3AF 100%)'
+                  : 'linear-gradient(135deg, #0d9488 0%, #0f766e 60%, #065f46 100%)',
+              }}
+            >
+              <p className="text-white/60 text-xs font-semibold uppercase tracking-widest mb-1">{ticket.businessName}</p>
+              <p className="text-white font-bold text-2xl leading-tight mb-3">{ticket.eventName}</p>
+              <span className={`inline-flex px-3 py-1 rounded-full text-xs font-bold ${isUsed ? 'bg-white/20 text-white' : 'bg-white text-teal-700'}`}>
+                {isUsed ? 'Used' : '✓ Valid'}
+              </span>
+            </div>
+
+            {/* Perforation */}
+            <div className="relative bg-white">
+              <div className="absolute -left-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-gray-100" />
+              <div className="absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-gray-100" />
+              <div className="mx-4 border-t-2 border-dashed border-gray-200" />
+            </div>
+
+            {/* QR — large, centre stage */}
+            <div className="bg-white pt-6 pb-4 flex flex-col items-center">
+              <div className={`p-3 rounded-2xl border-2 ${isUsed ? 'border-gray-200 opacity-40' : 'border-gray-100 shadow-sm'}`}>
+                <QRCodeSVG value={qrValue} size={200} level="H" includeMargin={false} />
+              </div>
+              <p className="text-xs text-gray-400 mt-3 font-medium">
+                {isUsed ? 'This ticket has been used' : 'Show this QR to gain entry'}
+              </p>
+            </div>
+
+            {/* Perforation 2 */}
+            <div className="relative bg-white">
+              <div className="absolute -left-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-gray-100" />
+              <div className="absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-gray-100" />
+              <div className="mx-4 border-t-2 border-dashed border-gray-200" />
+            </div>
+
+            {/* Details grid */}
+            <div className="bg-white px-6 py-5 grid grid-cols-2 gap-4">
+              <div>
+                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Date</p>
+                <p className="text-sm font-bold text-gray-900 mt-1">{fmtEventDate(ticket.eventDate)}</p>
+              </div>
+              {ticket.eventVenue && (
+                <div>
+                  <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Venue</p>
+                  <p className="text-sm font-bold text-gray-900 mt-1">{ticket.eventVenue}</p>
+                </div>
+              )}
+              <div>
+                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Price Paid</p>
+                <p className="text-sm font-bold text-gray-900 mt-1">
+                  {SYM_T[ticket.currency] ?? ticket.currency}{(ticket.price / 100).toFixed(2)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Ticket Ref</p>
+                <p className="text-sm font-mono font-bold text-gray-900 mt-1">{ticket.ticketRef}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function TicketsSheet({ tickets, onClose }: { tickets: WalletTicket[]; onClose: () => void }) {
+  const [selected, setSelected] = useState<WalletTicket | null>(null);
   const active = tickets.filter((t) => t.status === 'claimed');
   const used   = tickets.filter((t) => t.status === 'used');
+
+  if (selected) {
+    return <TicketDetail ticket={selected} onBack={() => setSelected(null)} onClose={onClose} />;
+  }
 
   return (
     <div
@@ -720,8 +833,8 @@ function TicketsSheet({ tickets, onClose }: { tickets: WalletTicket[]; onClose: 
           </div>
         </div>
 
-        {/* Scrollable ticket list */}
-        <div className="overflow-y-auto flex-1 px-6 pb-10">
+        {/* Scrollable ticket list — pb-28 ensures last card clears the bottom nav */}
+        <div className="overflow-y-auto flex-1 px-6 pb-28">
           {tickets.length === 0 && (
             <div className="text-center py-12">
               <div className="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-3">
@@ -739,7 +852,11 @@ function TicketsSheet({ tickets, onClose }: { tickets: WalletTicket[]; onClose: 
               const qrValue = `lifestyle://ticket?ref=${ticket.ticketRef}&id=${ticket.id}`;
               const isUsed  = ticket.status === 'used';
               return (
-                <div key={ticket.id} className="rounded-2xl overflow-hidden border border-gray-100 shadow-sm">
+                <button
+                  key={ticket.id}
+                  className="w-full text-left rounded-2xl overflow-hidden border border-gray-100 shadow-sm active:scale-[0.98] transition-transform"
+                  onClick={() => setSelected(ticket)}
+                >
                   {/* Header band */}
                   <div
                     className="px-4 py-3"
@@ -801,11 +918,11 @@ function TicketsSheet({ tickets, onClose }: { tickets: WalletTicket[]; onClose: 
                         <QRCodeSVG value={qrValue} size={76} level="M" />
                       </div>
                       <p className="text-[9px] text-gray-400 mt-1 text-center">
-                        {isUsed ? 'Used' : 'Scan at entry'}
+                        {isUsed ? 'Used' : 'Tap to expand'}
                       </p>
                     </div>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
