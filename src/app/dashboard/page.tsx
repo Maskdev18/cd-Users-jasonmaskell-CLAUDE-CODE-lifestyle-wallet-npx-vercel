@@ -699,10 +699,16 @@ function TicketsSheet({ tickets, onClose }: { tickets: WalletTicket[]; onClose: 
       style={{ background: 'rgba(0,0,0,0.55)' }}
       onClick={onClose}
     >
-      <div className="bg-white rounded-t-3xl max-h-[92vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-        <div className="p-6 pb-10">
+      {/* Sheet — flex column so header is fixed and list scrolls independently */}
+      <div
+        className="bg-white rounded-t-3xl flex flex-col"
+        style={{ maxHeight: '95vh' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Fixed header */}
+        <div className="px-6 pt-5 pb-4 shrink-0">
           <div className="w-10 h-1 rounded-full bg-gray-200 mx-auto mb-5" />
-          <div className="flex items-center justify-between mb-5">
+          <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold text-gray-900">My Tickets</h2>
               <p className="text-sm text-gray-400 mt-0.5">{active.length} active · {used.length} used</p>
@@ -712,7 +718,10 @@ function TicketsSheet({ tickets, onClose }: { tickets: WalletTicket[]; onClose: 
               onClick={onClose}
             >×</button>
           </div>
+        </div>
 
+        {/* Scrollable ticket list */}
+        <div className="overflow-y-auto flex-1 px-6 pb-10">
           {tickets.length === 0 && (
             <div className="text-center py-12">
               <div className="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-3">
@@ -725,63 +734,80 @@ function TicketsSheet({ tickets, onClose }: { tickets: WalletTicket[]; onClose: 
             </div>
           )}
 
-          <div className="space-y-3">
-            {tickets.map((ticket) => (
-              <div key={ticket.id} className="rounded-2xl overflow-hidden border border-gray-100 shadow-sm">
-                {/* Header band */}
-                <div
-                  className="px-4 py-3"
-                  style={{
-                    background: ticket.status === 'used'
-                      ? 'linear-gradient(135deg, #6B7280 0%, #9CA3AF 100%)'
-                      : 'linear-gradient(135deg, #0d9488 0%, #10b981 100%)',
-                  }}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-white/70 text-[10px] font-medium uppercase tracking-wide">{ticket.businessName}</p>
-                      <p className="text-white font-bold text-base leading-tight mt-0.5">{ticket.eventName}</p>
+          <div className="space-y-4">
+            {tickets.map((ticket) => {
+              const qrValue = `lifestyle://ticket?ref=${ticket.ticketRef}&id=${ticket.id}`;
+              const isUsed  = ticket.status === 'used';
+              return (
+                <div key={ticket.id} className="rounded-2xl overflow-hidden border border-gray-100 shadow-sm">
+                  {/* Header band */}
+                  <div
+                    className="px-4 py-3"
+                    style={{
+                      background: isUsed
+                        ? 'linear-gradient(135deg, #6B7280 0%, #9CA3AF 100%)'
+                        : 'linear-gradient(135deg, #0d9488 0%, #10b981 100%)',
+                    }}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-white/70 text-[10px] font-medium uppercase tracking-wide">{ticket.businessName}</p>
+                        <p className="text-white font-bold text-base leading-tight mt-0.5">{ticket.eventName}</p>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-semibold shrink-0">
+                        {isUsed ? 'Used' : 'Valid'}
+                      </span>
                     </div>
-                    {ticket.status === 'used' ? (
-                      <span className="px-2 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-semibold shrink-0">Used</span>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-semibold shrink-0">Valid</span>
-                    )}
                   </div>
-                </div>
 
-                {/* Perforation */}
-                <div className="relative bg-white">
-                  <div className="absolute -left-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-gray-50" />
-                  <div className="absolute -right-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-gray-50" />
-                  <div className="mx-3 border-t border-dashed border-gray-200" />
-                </div>
-
-                {/* Body */}
-                <div className="bg-white px-4 py-3 grid grid-cols-2 gap-2.5">
-                  <div>
-                    <p className="text-[10px] text-gray-400 uppercase tracking-wide">Date</p>
-                    <p className="text-xs font-semibold text-gray-800 mt-0.5">{fmtEventDate(ticket.eventDate)}</p>
+                  {/* Perforation */}
+                  <div className="relative bg-white">
+                    <div className="absolute -left-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-gray-50" />
+                    <div className="absolute -right-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-gray-50" />
+                    <div className="mx-3 border-t border-dashed border-gray-200" />
                   </div>
-                  {ticket.eventVenue && (
-                    <div>
-                      <p className="text-[10px] text-gray-400 uppercase tracking-wide">Venue</p>
-                      <p className="text-xs font-semibold text-gray-800 mt-0.5">{ticket.eventVenue}</p>
+
+                  {/* Body: details left, QR right */}
+                  <div className="bg-white px-4 py-4 flex gap-4 items-start">
+                    {/* Details */}
+                    <div className="flex-1 space-y-2.5 min-w-0">
+                      <div>
+                        <p className="text-[10px] text-gray-400 uppercase tracking-wide">Date</p>
+                        <p className="text-xs font-semibold text-gray-800 mt-0.5">{fmtEventDate(ticket.eventDate)}</p>
+                      </div>
+                      {ticket.eventVenue && (
+                        <div>
+                          <p className="text-[10px] text-gray-400 uppercase tracking-wide">Venue</p>
+                          <p className="text-xs font-semibold text-gray-800 mt-0.5">{ticket.eventVenue}</p>
+                        </div>
+                      )}
+                      <div className="flex gap-4">
+                        <div>
+                          <p className="text-[10px] text-gray-400 uppercase tracking-wide">Price</p>
+                          <p className="text-xs font-semibold text-gray-800 mt-0.5">
+                            {SYM_T[ticket.currency] ?? ticket.currency}{(ticket.price / 100).toFixed(2)}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] text-gray-400 uppercase tracking-wide">Ref</p>
+                          <p className="text-xs font-mono font-semibold text-gray-800 mt-0.5">{ticket.ticketRef}</p>
+                        </div>
+                      </div>
                     </div>
-                  )}
-                  <div>
-                    <p className="text-[10px] text-gray-400 uppercase tracking-wide">Price</p>
-                    <p className="text-xs font-semibold text-gray-800 mt-0.5">
-                      {SYM_T[ticket.currency] ?? ticket.currency}{(ticket.price / 100).toFixed(2)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-gray-400 uppercase tracking-wide">Ref</p>
-                    <p className="text-xs font-mono font-semibold text-gray-800 mt-0.5">{ticket.ticketRef}</p>
+
+                    {/* QR code */}
+                    <div className="flex flex-col items-center shrink-0">
+                      <div className={`p-1.5 rounded-xl border ${isUsed ? 'border-gray-200 opacity-40' : 'border-gray-100'}`}>
+                        <QRCodeSVG value={qrValue} size={76} level="M" />
+                      </div>
+                      <p className="text-[9px] text-gray-400 mt-1 text-center">
+                        {isUsed ? 'Used' : 'Scan at entry'}
+                      </p>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>
