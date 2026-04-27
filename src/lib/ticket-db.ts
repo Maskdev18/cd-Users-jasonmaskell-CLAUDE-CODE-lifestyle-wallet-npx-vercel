@@ -1,13 +1,14 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import { kv } from '@vercel/kv';
 import type { Ticket } from '@/types/ticket';
 
-const DATA_DIR = process.env.VERCEL
-  ? '/tmp/lm-data'
-  : path.join(process.cwd(), 'data');
+const USE_KV = !!(process.env.KV_REST_API_URL);
+const DATA_DIR = path.join(process.cwd(), 'data');
 
-function read(): Ticket[] {
+async function readTickets(): Promise<Ticket[]> {
+  if (USE_KV) return (await kv.get<Ticket[]>('tickets')) ?? [];
   try {
     const p = path.join(DATA_DIR, 'tickets.json');
     if (fs.existsSync(p)) return JSON.parse(fs.readFileSync(p, 'utf-8'));
@@ -15,15 +16,16 @@ function read(): Ticket[] {
   return [];
 }
 
-function write(tickets: Ticket[]) {
+async function writeTickets(tickets: Ticket[]): Promise<void> {
+  if (USE_KV) { await kv.set('tickets', tickets); return; }
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.writeFileSync(path.join(DATA_DIR, 'tickets.json'), JSON.stringify(tickets, null, 2));
 }
 
-export function createTicket(
+export async function createTicket(
   data: Omit<Ticket, 'id' | 'claimToken' | 'ticketRef' | 'status' | 'purchasedAt'>,
-): Ticket {
-  const tickets = read();
+): Promise<Ticket> {
+  const tickets = await readTickets();
   const ticket: Ticket = {
     ...data,
     id: crypto.randomUUID(),
@@ -33,28 +35,28 @@ export function createTicket(
     purchasedAt: new Date().toISOString(),
   };
   tickets.push(ticket);
-  write(tickets);
+  await writeTickets(tickets);
   return ticket;
 }
 
-export function getTicketByToken(token: string): Ticket | null {
-  return read().find((t) => t.claimToken === token) ?? null;
+export async function getTicketByToken(token: string): Promise<Ticket | null> {
+  return (await readTickets()).find((t) => t.claimToken === token) ?? null;
 }
 
-export function getTicketsByBusiness(businessId: string): Ticket[] {
-  return read()
+export async function getTicketsByBusiness(businessId: string): Promise<Ticket[]> {
+  return (await readTickets())
     .filter((t) => t.businessId === businessId)
     .sort((a, b) => b.purchasedAt.localeCompare(a.purchasedAt));
 }
 
-export function getTicketsByUser(walletUserId: string): Ticket[] {
-  return read()
+export async function getTicketsByUser(walletUserId: string): Promise<Ticket[]> {
+  return (await readTickets())
     .filter((t) => t.walletUserId === walletUserId)
     .sort((a, b) => a.eventDate.localeCompare(b.eventDate));
 }
 
-export function claimTicket(token: string, walletUserId: string): Ticket | null {
-  const tickets = read();
+export async function claimTicket(token: string, walletUserId: string): Promise<Ticket | null> {
+  const tickets = await readTickets();
   const idx = tickets.findIndex((t) => t.claimToken === token);
   if (idx === -1) return null;
   const ticket = tickets[idx];
@@ -62,16 +64,16 @@ export function claimTicket(token: string, walletUserId: string): Ticket | null 
   ticket.status = 'claimed';
   ticket.walletUserId = walletUserId;
   ticket.claimedAt = new Date().toISOString();
-  write(tickets);
+  await writeTickets(tickets);
   return ticket;
 }
 
-export function markTicketUsed(id: string): Ticket | null {
-  const tickets = read();
+export async function markTicketUsed(id: string): Promise<Ticket | null> {
+  const tickets = await readTickets();
   const ticket = tickets.find((t) => t.id === id);
   if (!ticket || ticket.status !== 'claimed') return null;
   ticket.status = 'used';
   ticket.usedAt = new Date().toISOString();
-  write(tickets);
+  await writeTickets(tickets);
   return ticket;
 }

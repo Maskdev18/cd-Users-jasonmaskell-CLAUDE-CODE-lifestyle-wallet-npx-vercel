@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
     const { payload } = await jwtVerify(token, JWT_SECRET);
     const walletUserId = payload.walletId as string;
 
-    const tickets = getTicketsByUser(walletUserId);
+    const tickets = await getTicketsByUser(walletUserId);
     return NextResponse.json({ tickets });
   } catch {
     return NextResponse.json({ error: 'Unauthorised' }, { status: 401 });

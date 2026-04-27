@@ -3,6 +3,7 @@ import { getAdminSession } from '@/lib/admin-auth';
 import { getBusinessAccounts, getApprovals, getPaymentBatches } from '@/lib/business-db';
 import { getAdminUsers, getAuditLog } from '@/lib/admin-db';
 import { getLiveBalances } from '@/lib/integrated-finance';
+import * as fileAdapter from '@/lib/db/file-adapter';
 
 export async function GET() {
   const session = await getAdminSession();
@@ -44,19 +45,10 @@ export async function GET() {
     .filter((b) => b.status === 'completed')
     .reduce((sum, b) => sum + (b.totalAmount ?? 0), 0);
 
-  // Affiliate stats — count profiles from the data file directly (best-effort)
-  let affiliateCount = 0;
+  // Affiliate stats
   const pendingCommissions = 0;
-  try {
-    const fs = await import('fs');
-    const path = await import('path');
-    const dataDir = process.env.VERCEL ? '/tmp/lm-data' : path.join(process.cwd(), 'data');
-    const file = path.join(dataDir, 'affiliate-profiles.json');
-    if (fs.existsSync(file)) {
-      const profiles = JSON.parse(fs.readFileSync(file, 'utf-8'));
-      affiliateCount = Array.isArray(profiles) ? profiles.length : 0;
-    }
-  } catch {}
+  const affiliateProfiles = await fileAdapter.getAllAffiliateProfiles().catch(() => []);
+  const affiliateCount = affiliateProfiles.length;
 
   // Audit: last 5 entries for activity feed
   const recentActivity = auditLog.slice(0, 5).map((e) => ({

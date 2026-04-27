@@ -13,6 +13,7 @@
     "@hubspot/api-client": "^11.0.0",
     "@types/leaflet": "^1.9.21",
     "@upstash/redis": "^1.37.0",
+    "@vercel/kv": "^3.0.0",
     "axios": "^1.6.0",
     "bcryptjs": "^2.4.3",
     "clsx": "^2.1.0",

@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
   const token = req.nextUrl.searchParams.get('token');
   if (!token) return NextResponse.json({ error: 'Token required' }, { status: 400 });
 
-  const ticket = getTicketByToken(token);
+  const ticket = await getTicketByToken(token);
   if (!ticket) return NextResponse.json({ error: 'Ticket not found' }, { status: 404 });
 
   const { claimToken: _ct, ...safe } = ticket;
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
     const { token } = await req.json();
     if (!token) return NextResponse.json({ error: 'Claim token required' }, { status: 400 });
 
-    const ticket = claimTicket(token, walletUserId);
+    const ticket = await claimTicket(token, walletUserId);
     if (!ticket) return NextResponse.json({ error: 'Ticket already claimed or not found' }, { status: 409 });
 
     const { claimToken: _ct, ...safe } = ticket;

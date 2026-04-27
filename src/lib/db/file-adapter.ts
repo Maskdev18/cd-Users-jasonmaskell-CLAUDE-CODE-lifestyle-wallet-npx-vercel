@@ -1,9 +1,11 @@
 /**
- * File-based storage adapter — used for local development only.
- * Reads/writes JSON files in /data/. Not suitable for Vercel (ephemeral FS).
+ * Isomorphic storage adapter.
+ * Uses Vercel KV when KV_REST_API_URL is set (production), otherwise reads/writes
+ * JSON files from /data (local dev).
  */
 import fs from 'fs';
 import path from 'path';
+import { kv } from '@vercel/kv';
 import {
   BusinessAccount,
   BulkPaymentBatch,
@@ -14,16 +16,12 @@ import {
 import type { AffiliateProfile, AffiliateReferral, AffiliateCommission, BusinessAffiliateProfile, BusinessReferral, BusinessCommission } from '@/types/affiliate';
 import type { WhitelistedPayee } from '@/types/compliance';
 
-// On Vercel (read-only CWD), write to /tmp instead
-const DATA_DIR = process.env.VERCEL
-  ? '/tmp/lm-data'
-  : path.join(process.cwd(), 'data');
+const USE_KV = !!(process.env.KV_REST_API_URL);
+const DATA_DIR = path.join(process.cwd(), 'data');
 
-function ensureDir() {
-  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-}
+// ─── Internal helpers ─────────────────────────────────────────────────────────
 
-function read<T>(file: string, fallback: T): T {
+function readFile<T>(file: string, fallback: T): T {
   try {
     const p = path.join(DATA_DIR, file);
     if (fs.existsSync(p)) return JSON.parse(fs.readFileSync(p, 'utf-8'));
@@ -31,15 +29,25 @@ function read<T>(file: string, fallback: T): T {
   return fallback;
 }
 
-function write<T>(file: string, data: T) {
-  ensureDir();
+function writeFile<T>(file: string, data: T): void {
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.writeFileSync(path.join(DATA_DIR, file), JSON.stringify(data, null, 2));
+}
+
+async function readCol<T>(key: string): Promise<T[]> {
+  if (USE_KV) return (await kv.get<T[]>(key)) ?? [];
+  return readFile<T[]>(`${key}.json`, []);
+}
+
+async function writeCol<T>(key: string, data: T[]): Promise<void> {
+  if (USE_KV) { await kv.set(key, data); return; }
+  writeFile(`${key}.json`, data);
 }
 
 // ─── Business Accounts ────────────────────────────────────────────────────────
 
 export async function getBusinessAccounts(): Promise<BusinessAccount[]> {
-  return read<BusinessAccount[]>('business-accounts.json', []);
+  return readCol<BusinessAccount>('business-accounts');
 }
 
 export async function getBusinessAccountById(id: string): Promise<BusinessAccount | undefined> {
@@ -57,15 +65,14 @@ export async function getBusinessAccountByWalletUser(walletUserId: string): Prom
 export async function saveBusinessAccount(account: BusinessAccount): Promise<void> {
   const accounts = await getBusinessAccounts();
   const idx = accounts.findIndex((a) => a.id === account.id);
-  if (idx >= 0) accounts[idx] = account;
-  else accounts.push(account);
-  write('business-accounts.json', accounts);
+  if (idx >= 0) accounts[idx] = account; else accounts.push(account);
+  await writeCol('business-accounts', accounts);
 }
 
 // ─── Payment Batches ──────────────────────────────────────────────────────────
 
 export async function getPaymentBatches(): Promise<BulkPaymentBatch[]> {
-  return read<BulkPaymentBatch[]>('payment-batches.json', []);
+  return readCol<BulkPaymentBatch>('payment-batches');
 }
 
 export async function getPaymentBatchById(id: string): Promise<BulkPaymentBatch | undefined> {
@@ -81,15 +88,14 @@ export async function getPaymentBatchesByBusiness(businessAccountId: string): Pr
 export async function savePaymentBatch(batch: BulkPaymentBatch): Promise<void> {
   const batches = await getPaymentBatches();
   const idx = batches.findIndex((b) => b.id === batch.id);
-  if (idx >= 0) batches[idx] = batch;
-  else batches.push(batch);
-  write('payment-batches.json', batches);
+  if (idx >= 0) batches[idx] = batch; else batches.push(batch);
+  await writeCol('payment-batches', batches);
 }
 
 // ─── Approvals ────────────────────────────────────────────────────────────────
 
 export async function getApprovals(): Promise<ApprovalRequest[]> {
-  return read<ApprovalRequest[]>('approval-requests.json', []);
+  return readCol<ApprovalRequest>('approval-requests');
 }
 
 export async function getApprovalById(id: string): Promise<ApprovalRequest | undefined> {
@@ -117,15 +123,14 @@ export async function getPendingApprovalsByWalletUser(walletUserId: string): Pro
 export async function saveApproval(approval: ApprovalRequest): Promise<void> {
   const approvals = await getApprovals();
   const idx = approvals.findIndex((a) => a.id === approval.id);
-  if (idx >= 0) approvals[idx] = approval;
-  else approvals.push(approval);
-  write('approval-requests.json', approvals);
+  if (idx >= 0) approvals[idx] = approval; else approvals.push(approval);
+  await writeCol('approval-requests', approvals);
 }
 
 // ─── Notifications ────────────────────────────────────────────────────────────
 
 export async function getNotifications(): Promise<BusinessNotification[]> {
-  return read<BusinessNotification[]>('business-notifications.json', []);
+  return readCol<BusinessNotification>('business-notifications');
 }
 
 export async function getNotificationsByWalletUser(walletUserId: string): Promise<BusinessNotification[]> {
@@ -143,7 +148,7 @@ export async function saveNotification(notification: BusinessNotification): Prom
     if (idx >= 0) all.splice(idx, 1);
   }
   all.push(notification);
-  write('business-notifications.json', all);
+  await writeCol('business-notifications', all);
 }
 
 export async function markNotificationsRead(walletUserId: string, ids: string[]): Promise<void> {
@@ -151,161 +156,157 @@ export async function markNotificationsRead(walletUserId: string, ids: string[])
   all.forEach((n) => {
     if (n.walletUserId === walletUserId && ids.includes(n.id)) n.read = true;
   });
-  write('business-notifications.json', all);
+  await writeCol('business-notifications', all);
 }
 
 // ─── Saved Payees ─────────────────────────────────────────────────────────────
 
 export async function getSavedPayees(businessAccountId: string): Promise<SavedPayee[]> {
-  const all = read<SavedPayee[]>('saved-payees.json', []);
-  return all
+  return (await readCol<SavedPayee>('saved-payees'))
     .filter((p) => p.businessAccountId === businessAccountId)
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }
 
 export async function getSavedPayeeById(id: string): Promise<SavedPayee | undefined> {
-  return read<SavedPayee[]>('saved-payees.json', []).find((p) => p.id === id);
+  return (await readCol<SavedPayee>('saved-payees')).find((p) => p.id === id);
 }
 
 export async function savePayee(payee: SavedPayee): Promise<void> {
-  const all = read<SavedPayee[]>('saved-payees.json', []);
+  const all = await readCol<SavedPayee>('saved-payees');
   const idx = all.findIndex((p) => p.id === payee.id);
-  if (idx >= 0) all[idx] = payee;
-  else all.push(payee);
-  write('saved-payees.json', all);
+  if (idx >= 0) all[idx] = payee; else all.push(payee);
+  await writeCol('saved-payees', all);
 }
 
 export async function deletePayee(id: string): Promise<void> {
-  const all = read<SavedPayee[]>('saved-payees.json', []);
-  write('saved-payees.json', all.filter((p) => p.id !== id));
+  const all = await readCol<SavedPayee>('saved-payees');
+  await writeCol('saved-payees', all.filter((p) => p.id !== id));
 }
 
 // ─── Whitelist ────────────────────────────────────────────────────────────────
 
 export async function getWhitelistedPayees(businessId: string): Promise<WhitelistedPayee[]> {
-  return read<WhitelistedPayee[]>('whitelisted-payees.json', []).filter((p) => p.businessId === businessId);
+  return (await readCol<WhitelistedPayee>('whitelisted-payees')).filter((p) => p.businessId === businessId);
 }
 
 export async function saveWhitelistedPayee(payee: WhitelistedPayee): Promise<void> {
-  const all = read<WhitelistedPayee[]>('whitelisted-payees.json', []);
+  const all = await readCol<WhitelistedPayee>('whitelisted-payees');
   const idx = all.findIndex((p) => p.id === payee.id);
   if (idx >= 0) all[idx] = payee; else all.push(payee);
-  write('whitelisted-payees.json', all);
+  await writeCol('whitelisted-payees', all);
 }
 
 export async function deleteWhitelistedPayee(id: string, businessId: string): Promise<boolean> {
-  const all = read<WhitelistedPayee[]>('whitelisted-payees.json', []);
+  const all = await readCol<WhitelistedPayee>('whitelisted-payees');
   const idx = all.findIndex((p) => p.id === id && p.businessId === businessId);
   if (idx < 0) return false;
   all.splice(idx, 1);
-  write('whitelisted-payees.json', all);
+  await writeCol('whitelisted-payees', all);
   return true;
 }
 
 // ─── Affiliate Profiles ───────────────────────────────────────────────────────
 
+export async function getAllAffiliateProfiles(): Promise<AffiliateProfile[]> {
+  return readCol<AffiliateProfile>('affiliate-profiles');
+}
+
 export async function getAffiliateProfile(walletUserId: string): Promise<AffiliateProfile | undefined> {
-  return read<AffiliateProfile[]>('affiliate-profiles.json', [])
-    .find((p) => p.walletUserId === walletUserId);
+  return (await readCol<AffiliateProfile>('affiliate-profiles')).find((p) => p.walletUserId === walletUserId);
 }
 
 export async function getAffiliateProfileByCode(code: string): Promise<AffiliateProfile | undefined> {
-  return read<AffiliateProfile[]>('affiliate-profiles.json', [])
-    .find((p) => p.affiliateCode === code);
+  return (await readCol<AffiliateProfile>('affiliate-profiles')).find((p) => p.affiliateCode === code);
 }
 
 export async function saveAffiliateProfile(profile: AffiliateProfile): Promise<void> {
-  const all = read<AffiliateProfile[]>('affiliate-profiles.json', []);
+  const all = await readCol<AffiliateProfile>('affiliate-profiles');
   const idx = all.findIndex((p) => p.walletUserId === profile.walletUserId);
   if (idx >= 0) all[idx] = profile; else all.push(profile);
-  write('affiliate-profiles.json', all);
+  await writeCol('affiliate-profiles', all);
 }
 
 // ─── Affiliate Referrals ──────────────────────────────────────────────────────
 
 export async function getAffiliateReferrals(affiliateWalletUserId: string): Promise<AffiliateReferral[]> {
-  return read<AffiliateReferral[]>('affiliate-referrals.json', [])
+  return (await readCol<AffiliateReferral>('affiliate-referrals'))
     .filter((r) => r.affiliateWalletUserId === affiliateWalletUserId)
     .sort((a, b) => new Date(b.referredAt).getTime() - new Date(a.referredAt).getTime());
 }
 
 export async function getReferralByReferredUser(referredWalletUserId: string): Promise<AffiliateReferral | undefined> {
-  return read<AffiliateReferral[]>('affiliate-referrals.json', [])
-    .find((r) => r.referredWalletUserId === referredWalletUserId);
+  return (await readCol<AffiliateReferral>('affiliate-referrals')).find((r) => r.referredWalletUserId === referredWalletUserId);
 }
 
 export async function saveAffiliateReferral(referral: AffiliateReferral): Promise<void> {
-  const all = read<AffiliateReferral[]>('affiliate-referrals.json', []);
+  const all = await readCol<AffiliateReferral>('affiliate-referrals');
   const idx = all.findIndex((r) => r.id === referral.id);
   if (idx >= 0) all[idx] = referral; else all.push(referral);
-  write('affiliate-referrals.json', all);
+  await writeCol('affiliate-referrals', all);
 }
 
 // ─── Affiliate Commissions ────────────────────────────────────────────────────
 
 export async function getAffiliateCommissions(affiliateWalletUserId: string): Promise<AffiliateCommission[]> {
-  return read<AffiliateCommission[]>('affiliate-commissions.json', [])
+  return (await readCol<AffiliateCommission>('affiliate-commissions'))
     .filter((c) => c.affiliateWalletUserId === affiliateWalletUserId)
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }
 
 export async function saveAffiliateCommission(commission: AffiliateCommission): Promise<void> {
-  const all = read<AffiliateCommission[]>('affiliate-commissions.json', []);
+  const all = await readCol<AffiliateCommission>('affiliate-commissions');
   const idx = all.findIndex((c) => c.id === commission.id);
   if (idx >= 0) all[idx] = commission; else all.push(commission);
-  write('affiliate-commissions.json', all);
+  await writeCol('affiliate-commissions', all);
 }
 
 // ─── Business Affiliate Profiles ─────────────────────────────────────────────
 
 export async function getBusinessAffiliateProfile(businessId: string): Promise<BusinessAffiliateProfile | undefined> {
-  return read<BusinessAffiliateProfile[]>('biz-affiliate-profiles.json', [])
-    .find((p) => p.businessId === businessId);
+  return (await readCol<BusinessAffiliateProfile>('biz-affiliate-profiles')).find((p) => p.businessId === businessId);
 }
 
 export async function getBusinessAffiliateProfileByCode(code: string): Promise<BusinessAffiliateProfile | undefined> {
-  return read<BusinessAffiliateProfile[]>('biz-affiliate-profiles.json', [])
-    .find((p) => p.affiliateCode === code);
+  return (await readCol<BusinessAffiliateProfile>('biz-affiliate-profiles')).find((p) => p.affiliateCode === code);
 }
 
 export async function saveBusinessAffiliateProfile(profile: BusinessAffiliateProfile): Promise<void> {
-  const all = read<BusinessAffiliateProfile[]>('biz-affiliate-profiles.json', []);
+  const all = await readCol<BusinessAffiliateProfile>('biz-affiliate-profiles');
   const idx = all.findIndex((p) => p.businessId === profile.businessId);
   if (idx >= 0) all[idx] = profile; else all.push(profile);
-  write('biz-affiliate-profiles.json', all);
+  await writeCol('biz-affiliate-profiles', all);
 }
 
 // ─── Business Referrals ───────────────────────────────────────────────────────
 
 export async function getBusinessReferrals(affiliateBusinessId: string): Promise<BusinessReferral[]> {
-  return read<BusinessReferral[]>('biz-referrals.json', [])
+  return (await readCol<BusinessReferral>('biz-referrals'))
     .filter((r) => r.affiliateBusinessId === affiliateBusinessId)
     .sort((a, b) => new Date(b.referredAt).getTime() - new Date(a.referredAt).getTime());
 }
 
 export async function getBusinessReferralByReferredBusiness(referredBusinessId: string): Promise<BusinessReferral | undefined> {
-  return read<BusinessReferral[]>('biz-referrals.json', [])
-    .find((r) => r.referredBusinessId === referredBusinessId);
+  return (await readCol<BusinessReferral>('biz-referrals')).find((r) => r.referredBusinessId === referredBusinessId);
 }
 
 export async function saveBusinessReferral(referral: BusinessReferral): Promise<void> {
-  const all = read<BusinessReferral[]>('biz-referrals.json', []);
+  const all = await readCol<BusinessReferral>('biz-referrals');
   const idx = all.findIndex((r) => r.id === referral.id);
   if (idx >= 0) all[idx] = referral; else all.push(referral);
-  write('biz-referrals.json', all);
+  await writeCol('biz-referrals', all);
 }
 
 // ─── Business Commissions ─────────────────────────────────────────────────────
 
 export async function getBusinessCommissions(affiliateBusinessId: string): Promise<BusinessCommission[]> {
-  return read<BusinessCommission[]>('biz-commissions.json', [])
+  return (await readCol<BusinessCommission>('biz-commissions'))
     .filter((c) => c.affiliateBusinessId === affiliateBusinessId)
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }
 
 export async function saveBusinessCommission(commission: BusinessCommission): Promise<void> {
-  const all = read<BusinessCommission[]>('biz-commissions.json', []);
+  const all = await readCol<BusinessCommission>('biz-commissions');
   const idx = all.findIndex((c) => c.id === commission.id);
   if (idx >= 0) all[idx] = commission; else all.push(commission);
-  write('biz-commissions.json', all);
+  await writeCol('biz-commissions', all);
 }

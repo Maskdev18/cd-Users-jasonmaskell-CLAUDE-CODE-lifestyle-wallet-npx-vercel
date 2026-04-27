@@ -8,7 +8,7 @@ export async function GET() {
   const session = await getBusinessSession();
   if (!session) return NextResponse.json({ error: 'Unauthorised' }, { status: 401 });
 
-  const tickets = getTicketsByBusiness(session.businessId);
+  const tickets = await getTicketsByBusiness(session.businessId);
   return NextResponse.json({ tickets });
 }
 
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
   if (!currency) return NextResponse.json({ error: 'Currency is required' }, { status: 400 });
   if (!customerEmail?.includes('@')) return NextResponse.json({ error: 'Valid customer email is required' }, { status: 400 });
 
-  const ticket = createTicket({
+  const ticket = await createTicket({
     businessId: session.businessId,
     businessName: account.businessName,
     eventName: eventName.trim(),
