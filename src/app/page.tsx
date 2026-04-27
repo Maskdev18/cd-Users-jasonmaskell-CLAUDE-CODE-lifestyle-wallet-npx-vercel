@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 
@@ -8,8 +8,16 @@ type View = 'landing' | 'login' | 'register';
 
 export default function Home() {
   const [view, setView] = useState<View>('landing');
+  const [refCode, setRefCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('ref');
+    if (code) setRefCode(code);
+  }, []);
+
   if (view === 'login')    return <LoginView    onBack={() => setView('landing')} />;
-  if (view === 'register') return <RegisterView onBack={() => setView('landing')} />;
+  if (view === 'register') return <RegisterView onBack={() => setView('landing')} referralCode={refCode} />;
   return <LandingView onSignUp={() => setView('register')} onLogIn={() => setView('login')} />;
 }
 
@@ -149,15 +157,30 @@ function LoginView({ onBack }: { onBack: () => void }) {
 
 /* ─── Register / KYC ──────────────────────────────────────────────────────── */
 
-function RegisterView({ onBack }: { onBack: () => void }) {
+interface ReferrerInfo {
+  found: boolean;
+  type?: 'business' | 'personal';
+  displayName?: string | null;
+}
+
+function RegisterView({ onBack, referralCode }: { onBack: () => void; referralCode: string | null }) {
   const router = useRouter();
   const [step, setStep]   = useState(1);
   const [loading, setLoading] = useState(false);
+  const [referrer, setReferrer] = useState<ReferrerInfo | null>(null);
   const [f, setF] = useState({
     firstName: '', lastName: '', email: '',
     phone: '', dob: '', password: '', confirm: '',
   });
   const upd = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }));
+
+  useEffect(() => {
+    if (!referralCode) return;
+    fetch(`/api/affiliate/ref-info?code=${encodeURIComponent(referralCode)}`)
+      .then((r) => r.json())
+      .then((d: ReferrerInfo) => setReferrer(d))
+      .catch(() => {});
+  }, [referralCode]);
 
   const submit = async () => {
     if (f.password !== f.confirm) { toast.error('Passwords do not match'); return; }
@@ -169,6 +192,7 @@ function RegisterView({ onBack }: { onBack: () => void }) {
         body: JSON.stringify({
           firstName: f.firstName, lastName: f.lastName,
           email: f.email, phone: f.phone, dob: f.dob, password: f.password,
+          ...(referralCode ? { referralCode } : {}),
         }),
       });
       const data = await res.json();
@@ -198,6 +222,34 @@ function RegisterView({ onBack }: { onBack: () => void }) {
 
         <h1 className="text-2xl font-bold text-gray-900 text-center mb-1">Welcome to Lifestyle Money</h1>
         <p className="text-gray-500 text-sm text-center mb-5">Complete your KYC verification to get started</p>
+
+        {/* Referral banner */}
+        {referrer?.found && (
+          <div className="mb-4 rounded-xl border px-4 py-3 flex items-center gap-3"
+            style={{
+              background: referrer.type === 'business' ? 'rgba(245,166,35,0.08)' : 'rgba(124,58,237,0.07)',
+              borderColor: referrer.type === 'business' ? '#F5A623' : '#7C3AED',
+            }}>
+            <span className="text-xl">{referrer.type === 'business' ? '🏢' : '👋'}</span>
+            <div>
+              {referrer.type === 'business' && referrer.displayName ? (
+                <>
+                  <p className="text-sm font-semibold" style={{ color: '#92400e' }}>
+                    Referred by {referrer.displayName}
+                  </p>
+                  <p className="text-xs" style={{ color: '#b45309' }}>
+                    You&apos;ve been invited to Lifestyle Money by {referrer.displayName}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm font-semibold text-violet-800">Referred by a friend</p>
+                  <p className="text-xs text-violet-600">You&apos;ve been invited to Lifestyle Money</p>
+                </>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Progress */}
         <div className="mb-5">

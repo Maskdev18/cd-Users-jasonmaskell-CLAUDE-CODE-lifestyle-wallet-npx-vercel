@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { getBusinessAccountByEmail, saveBusinessAccount } from '@/lib/business-db';
 import { signBusinessToken, buildSessionCookie } from '@/lib/business-auth';
 import { BusinessAccount } from '@/types/business';
+import { createBusinessAffiliateProfile, recordBusinessReferral, isBusinessReferralCode } from '@/lib/business-affiliate';
 
 export async function POST(req: NextRequest) {
   try {
@@ -23,6 +24,7 @@ export async function POST(req: NextRequest) {
       approvalPhoneNumber,
       address,
       walletUserId,
+      referralCode,
     } = body;
 
     // Basic validation
@@ -72,6 +74,19 @@ export async function POST(req: NextRequest) {
     };
 
     await saveBusinessAccount(account);
+
+    // Auto-create business affiliate profile so every business gets their referral link immediately
+    await createBusinessAffiliateProfile(account.id, account.businessName);
+
+    // Record referral if a BIZ- code was supplied
+    if (referralCode && isBusinessReferralCode(referralCode)) {
+      await recordBusinessReferral({
+        affiliateCode: referralCode,
+        referredBusinessId: account.id,
+        referredBusinessName: account.businessName,
+        referredEmail: account.email,
+      });
+    }
 
     const token = await signBusinessToken({
       businessId: account.id,

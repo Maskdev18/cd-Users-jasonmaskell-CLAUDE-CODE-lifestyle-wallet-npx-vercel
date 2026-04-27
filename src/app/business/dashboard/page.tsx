@@ -13,6 +13,7 @@ import {
   AlertTriangle,
   BadgePoundSterling,
   Euro,
+  Users,
 } from 'lucide-react';
 
 interface Account {
@@ -206,6 +207,28 @@ export default function BusinessDashboard() {
           </div>
         </Link>
       </div>
+
+      {/* Refer a Business banner */}
+      <Link
+        href="/business/referrals"
+        className="block rounded-xl overflow-hidden group"
+        style={{ background: 'linear-gradient(135deg, #1e293b 0%, #0f172a 60%, #1e3a5f 100%)' }}
+      >
+        <div className="flex items-center gap-4 p-5">
+          <div className="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center flex-shrink-0 group-hover:bg-white/20 transition-colors">
+            <Users size={22} className="text-amber-400" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-white font-semibold text-sm">Refer a Business — Earn 5%</p>
+            <p className="text-slate-400 text-xs mt-0.5">
+              Share your unique BIZ- code. Earn 5% of platform fees on every business you refer.
+            </p>
+          </div>
+          <div className="flex items-center gap-1 text-amber-400 text-xs font-medium flex-shrink-0">
+            Start <ArrowRight size={12} />
+          </div>
+        </div>
+      </Link>
 
       {/* Recent batches */}
       <div className="bg-white rounded-xl border border-slate-200">

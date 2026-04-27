@@ -1,4 +1,6 @@
 // ─── lifestyle.money — Affiliate System Types ────────────────────────────────
+// Personal wallet referrals use plain 8-char codes (e.g. "A1B2C3D4").
+// Business referrals use BIZ- prefixed codes (e.g. "BIZ-A1B2C3D4").
 
 /**
  * One record per wallet user. Created automatically on signup.
@@ -41,6 +43,46 @@ export interface AffiliateCommission {
   transactionAmountMinorUnits: number;
   feeMinorUnits: number;          // Fee paid by referred user (GBP pence equiv)
   commissionMinorUnits: number;   // 5% of feeMinorUnits
+  status: 'pending' | 'credited' | 'paid';
+  createdAt: string;
+}
+
+// ─── Business Affiliate Types ─────────────────────────────────────────────────
+
+/** One record per business account. Created automatically on business registration. */
+export interface BusinessAffiliateProfile {
+  businessId: string;
+  businessName: string;
+  affiliateCode: string;          // Format: "BIZ-A1B2C3D4"
+  affiliateLink: string;          // Full URL: https://lifestyle.money/business/login?ref=BIZ-A1B2C3D4
+  createdAt: string;
+  totalReferrals: number;
+  totalEarnedMinorUnits: number;
+  pendingMinorUnits: number;
+  paidMinorUnits: number;
+}
+
+/** Created when a new business registers using a business referral code. */
+export interface BusinessReferral {
+  id: string;
+  affiliateBusinessId: string;    // Who referred
+  referredBusinessId: string;     // The new business account ID
+  referredBusinessName: string;
+  referredEmail: string;
+  referredAt: string;
+  isActive: boolean;
+}
+
+/** Created each time a referred business pays a platform fee. */
+export interface BusinessCommission {
+  id: string;
+  affiliateBusinessId: string;
+  referredBusinessId: string;
+  transactionId: string;
+  currency: string;
+  transactionAmountMinorUnits: number;
+  feeMinorUnits: number;
+  commissionMinorUnits: number;
   status: 'pending' | 'credited' | 'paid';
   createdAt: string;
 }

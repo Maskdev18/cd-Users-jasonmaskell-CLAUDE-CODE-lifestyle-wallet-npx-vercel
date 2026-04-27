@@ -11,7 +11,7 @@ import {
   BusinessNotification,
   SavedPayee,
 } from '@/types/business';
-import type { AffiliateProfile, AffiliateReferral, AffiliateCommission } from '@/types/affiliate';
+import type { AffiliateProfile, AffiliateReferral, AffiliateCommission, BusinessAffiliateProfile, BusinessReferral, BusinessCommission } from '@/types/affiliate';
 import type { WhitelistedPayee } from '@/types/compliance';
 
 // On Vercel (read-only CWD), write to /tmp instead
@@ -254,4 +254,58 @@ export async function saveAffiliateCommission(commission: AffiliateCommission): 
   const idx = all.findIndex((c) => c.id === commission.id);
   if (idx >= 0) all[idx] = commission; else all.push(commission);
   write('affiliate-commissions.json', all);
+}
+
+// ─── Business Affiliate Profiles ─────────────────────────────────────────────
+
+export async function getBusinessAffiliateProfile(businessId: string): Promise<BusinessAffiliateProfile | undefined> {
+  return read<BusinessAffiliateProfile[]>('biz-affiliate-profiles.json', [])
+    .find((p) => p.businessId === businessId);
+}
+
+export async function getBusinessAffiliateProfileByCode(code: string): Promise<BusinessAffiliateProfile | undefined> {
+  return read<BusinessAffiliateProfile[]>('biz-affiliate-profiles.json', [])
+    .find((p) => p.affiliateCode === code);
+}
+
+export async function saveBusinessAffiliateProfile(profile: BusinessAffiliateProfile): Promise<void> {
+  const all = read<BusinessAffiliateProfile[]>('biz-affiliate-profiles.json', []);
+  const idx = all.findIndex((p) => p.businessId === profile.businessId);
+  if (idx >= 0) all[idx] = profile; else all.push(profile);
+  write('biz-affiliate-profiles.json', all);
+}
+
+// ─── Business Referrals ───────────────────────────────────────────────────────
+
+export async function getBusinessReferrals(affiliateBusinessId: string): Promise<BusinessReferral[]> {
+  return read<BusinessReferral[]>('biz-referrals.json', [])
+    .filter((r) => r.affiliateBusinessId === affiliateBusinessId)
+    .sort((a, b) => new Date(b.referredAt).getTime() - new Date(a.referredAt).getTime());
+}
+
+export async function getBusinessReferralByReferredBusiness(referredBusinessId: string): Promise<BusinessReferral | undefined> {
+  return read<BusinessReferral[]>('biz-referrals.json', [])
+    .find((r) => r.referredBusinessId === referredBusinessId);
+}
+
+export async function saveBusinessReferral(referral: BusinessReferral): Promise<void> {
+  const all = read<BusinessReferral[]>('biz-referrals.json', []);
+  const idx = all.findIndex((r) => r.id === referral.id);
+  if (idx >= 0) all[idx] = referral; else all.push(referral);
+  write('biz-referrals.json', all);
+}
+
+// ─── Business Commissions ─────────────────────────────────────────────────────
+
+export async function getBusinessCommissions(affiliateBusinessId: string): Promise<BusinessCommission[]> {
+  return read<BusinessCommission[]>('biz-commissions.json', [])
+    .filter((c) => c.affiliateBusinessId === affiliateBusinessId)
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
+export async function saveBusinessCommission(commission: BusinessCommission): Promise<void> {
+  const all = read<BusinessCommission[]>('biz-commissions.json', []);
+  const idx = all.findIndex((c) => c.id === commission.id);
+  if (idx >= 0) all[idx] = commission; else all.push(commission);
+  write('biz-commissions.json', all);
 }
