@@ -13,7 +13,14 @@ export default function Home() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const code = params.get('ref');
-    if (code) setRefCode(code);
+    if (code) {
+      if (code.startsWith('BIZ-')) {
+        // Business referral link — send them to business registration
+        window.location.replace(`/business/login?ref=${encodeURIComponent(code)}`);
+      } else {
+        setRefCode(code);
+      }
+    }
   }, []);
 
   if (view === 'login')    return <LoginView    onBack={() => setView('landing')} />;

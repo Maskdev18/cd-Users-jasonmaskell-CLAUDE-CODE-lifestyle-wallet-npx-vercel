@@ -36,7 +36,8 @@ export async function GET(req: NextRequest) {
 
     // Final fallback — always return something so the UI renders
     if (!profile) {
-      const code = walletId.replace(/-/g, '').slice(0, 8).toUpperCase();
+      const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const code = Array.from({ length: 8 }, () => CHARS[Math.floor(Math.random() * CHARS.length)]).join('');
       const base = process.env.NEXT_PUBLIC_BASE_URL ?? 'https://lifestyle.money';
       profile = {
         walletUserId: walletId,

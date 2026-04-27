@@ -70,8 +70,8 @@ export async function POST(req: NextRequest) {
     // Auto-create affiliate profile so every user gets their referral link immediately
     await createAffiliateProfile(walletId);
 
-    // If a referral code was supplied, record the referral link
-    if (referralCode) {
+    // If a personal referral code was supplied, record the referral link (BIZ- codes are for business only)
+    if (referralCode && !referralCode.startsWith('BIZ-')) {
       await recordReferral({
         affiliateCode: referralCode,
         referredWalletUserId: walletId,
