@@ -54,7 +54,7 @@ export interface BusinessAffiliateProfile {
   businessId: string;
   businessName: string;
   affiliateCode: string;          // Format: "BIZ-A1B2C3D4"
-  affiliateLink: string;          // Full URL: https://lifestyle.money/business/login?ref=BIZ-A1B2C3D4
+  affiliateLink: string;          // Full URL: https://lifestyle.money/?ref=BIZ-A1B2C3D4
   createdAt: string;
   totalReferrals: number;
   totalEarnedMinorUnits: number;

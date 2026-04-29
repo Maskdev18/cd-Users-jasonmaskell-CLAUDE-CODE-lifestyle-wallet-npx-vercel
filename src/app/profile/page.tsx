@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
-type Section = 'main' | 'personalDetails' | 'settings' | 'privacy' | 'notifications' | 'legal' | 'closeAccount' | 'taxResidency' | 'switchAccount';
+type Section = 'main' | 'personalDetails' | 'settings' | 'privacy' | 'notifications' | 'legal' | 'closeAccount' | 'taxResidency' | 'switchAccount' | 'addAccount';
 
 // ─── Sub-components ────────────────────────────────────────────────────────────
 
@@ -444,10 +444,204 @@ function CloseAccount({ onBack }: { onBack: () => void }) {
   );
 }
 
-function SwitchAccount({ onBack, current, onSwitch }: {
+function AddAccount({ onBack, onDone }: { onBack: () => void; onDone: () => void }) {
+  const [step, setStep] = useState<'choose' | 'details' | 'verify' | 'done'>('choose');
+  const [accountType, setAccountType] = useState<'personal' | 'business' | null>(null);
+  const [form, setForm] = useState({ name: '', email: '', company: '' });
+  const [verifyCode, setVerifyCode] = useState('');
+
+  const accountOptions = [
+    {
+      id: 'personal' as const,
+      icon: '👤',
+      label: 'Personal Account',
+      description: 'For individuals managing personal finances',
+    },
+    {
+      id: 'business' as const,
+      icon: '🏢',
+      label: 'Business Account',
+      description: 'For companies, freelancers and sole traders',
+    },
+  ];
+
+  return (
+    <div>
+      <div style={{ background: 'linear-gradient(135deg, #F5A623 0%, #E8950C 100%)' }}>
+        <BackHeader title="Add New Account" onBack={step === 'choose' ? onBack : () => setStep(step === 'details' ? 'choose' : step === 'verify' ? 'details' : 'verify')} />
+      </div>
+
+      {/* Progress bar */}
+      {step !== 'done' && (
+        <div className="px-5 pt-4 pb-2">
+          <div className="flex items-center gap-2 mb-1">
+            {(['choose', 'details', 'verify'] as const).map((s, i) => (
+              <div key={s} className="flex-1 h-1 rounded-full overflow-hidden bg-gray-100">
+                <div
+                  className="h-full rounded-full transition-all"
+                  style={{ background: '#F5A623', width: ['choose', 'details', 'verify'].indexOf(step) >= i ? '100%' : '0%' }}
+                />
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-gray-400">
+            Step {(['choose', 'details', 'verify'] as const).indexOf(step) + 1} of 3
+          </p>
+        </div>
+      )}
+
+      {step === 'choose' && (
+        <div className="px-5 py-4">
+          <h2 className="text-lg font-bold text-gray-900 mb-1">Choose account type</h2>
+          <p className="text-sm text-gray-500 mb-5">Select the type of account you'd like to add.</p>
+          <div className="space-y-3 mb-6">
+            {accountOptions.map((opt) => (
+              <button
+                key={opt.id}
+                onClick={() => setAccountType(opt.id)}
+                className={`w-full flex items-center gap-4 p-4 rounded-2xl border-2 text-left transition-all ${
+                  accountType === opt.id ? 'border-[#F5A623] bg-[rgba(245,166,35,0.05)]' : 'border-gray-100 bg-white'
+                }`}
+              >
+                <div className="w-12 h-12 rounded-xl bg-gray-50 flex items-center justify-center text-2xl flex-shrink-0">
+                  {opt.icon}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-semibold text-sm text-gray-900">{opt.label}</p>
+                  <p className="text-xs text-gray-400 mt-0.5">{opt.description}</p>
+                </div>
+                <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${accountType === opt.id ? 'border-[#F5A623]' : 'border-gray-200'}`}>
+                  {accountType === opt.id && <div className="w-2.5 h-2.5 rounded-full" style={{ background: '#F5A623' }} />}
+                </div>
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={() => accountType && setStep('details')}
+            disabled={!accountType}
+            className="w-full py-3.5 rounded-2xl text-white font-semibold text-sm disabled:opacity-40"
+            style={{ background: 'linear-gradient(135deg, #F5A623 0%, #E8950C 100%)' }}
+          >
+            Continue
+          </button>
+        </div>
+      )}
+
+      {step === 'details' && (
+        <div className="px-5 py-4">
+          <h2 className="text-lg font-bold text-gray-900 mb-1">Account details</h2>
+          <p className="text-sm text-gray-500 mb-5">
+            {accountType === 'business' ? 'Enter your business information.' : 'Enter your personal information.'}
+          </p>
+          <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden mb-4">
+            <div className="px-4 py-3.5">
+              <p className="text-xs text-gray-400 mb-1">Full Name</p>
+              <input
+                className="w-full text-sm font-medium text-gray-900 outline-none bg-transparent"
+                placeholder="Enter your full name"
+                value={form.name}
+                onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+              />
+            </div>
+            <div className="px-4 py-3.5 border-t border-gray-50">
+              <p className="text-xs text-gray-400 mb-1">Email Address</p>
+              <input
+                className="w-full text-sm font-medium text-gray-900 outline-none bg-transparent"
+                placeholder="Enter your email"
+                type="email"
+                value={form.email}
+                onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+              />
+            </div>
+            {accountType === 'business' && (
+              <div className="px-4 py-3.5 border-t border-gray-50">
+                <p className="text-xs text-gray-400 mb-1">Company Name</p>
+                <input
+                  className="w-full text-sm font-medium text-gray-900 outline-none bg-transparent"
+                  placeholder="Enter your company name"
+                  value={form.company}
+                  onChange={e => setForm(f => ({ ...f, company: e.target.value }))}
+                />
+              </div>
+            )}
+          </div>
+          <button
+            onClick={() => {
+              const ready = form.name && form.email && (accountType === 'personal' || form.company);
+              if (ready) setStep('verify');
+            }}
+            disabled={!form.name || !form.email || (accountType === 'business' && !form.company)}
+            className="w-full py-3.5 rounded-2xl text-white font-semibold text-sm disabled:opacity-40"
+            style={{ background: 'linear-gradient(135deg, #F5A623 0%, #E8950C 100%)' }}
+          >
+            Continue
+          </button>
+        </div>
+      )}
+
+      {step === 'verify' && (
+        <div className="px-5 py-4">
+          <h2 className="text-lg font-bold text-gray-900 mb-1">Verify your identity</h2>
+          <p className="text-sm text-gray-500 mb-1">
+            We've sent a 6-digit code to <span className="font-medium text-gray-700">{form.email}</span>.
+          </p>
+          <p className="text-xs text-gray-400 mb-5">Check your inbox and enter the code below.</p>
+          <div className="bg-white rounded-2xl border border-gray-100 px-4 py-4 mb-4">
+            <input
+              className="w-full text-2xl font-bold text-center text-gray-900 outline-none bg-transparent tracking-[0.4em]"
+              placeholder="------"
+              maxLength={6}
+              value={verifyCode}
+              onChange={e => setVerifyCode(e.target.value.replace(/\D/g, ''))}
+            />
+          </div>
+          <button
+            onClick={() => verifyCode.length === 6 && setStep('done')}
+            disabled={verifyCode.length !== 6}
+            className="w-full py-3.5 rounded-2xl text-white font-semibold text-sm disabled:opacity-40 mb-3"
+            style={{ background: 'linear-gradient(135deg, #F5A623 0%, #E8950C 100%)' }}
+          >
+            Verify & Create Account
+          </button>
+          <button className="w-full py-2 text-sm text-gray-400 font-medium">
+            Resend code
+          </button>
+        </div>
+      )}
+
+      {step === 'done' && (
+        <div className="px-5 py-12 text-center">
+          <div className="w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-5" style={{ background: 'rgba(245,166,35,0.1)' }}>
+            <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+              <circle cx="20" cy="20" r="15" stroke="#F5A623" strokeWidth="2"/>
+              <path d="M13 20l5 5 9-9" stroke="#F5A623" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+          </div>
+          <h2 className="text-xl font-bold text-gray-900 mb-2">Account Created!</h2>
+          <p className="text-gray-500 text-sm leading-relaxed mb-2">
+            Your new {accountType === 'business' ? 'business' : 'personal'} account has been created successfully.
+          </p>
+          {accountType === 'business' && form.company && (
+            <p className="text-xs text-gray-400 mb-6">{form.company}</p>
+          )}
+          <button
+            onClick={onDone}
+            className="w-full py-3.5 rounded-2xl text-white font-semibold text-sm"
+            style={{ background: 'linear-gradient(135deg, #F5A623 0%, #E8950C 100%)' }}
+          >
+            Go to Accounts
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SwitchAccount({ onBack, current, onSwitch, onAddAccount }: {
   onBack: () => void;
   current: 'personal' | 'business';
-  onSwitch: (a: 'personal' | 'business') => void; // caller handles navigation
+  onSwitch: (a: 'personal' | 'business') => void;
+  onAddAccount: () => void;
 }) {
   const accounts = [
     {
@@ -497,7 +691,10 @@ function SwitchAccount({ onBack, current, onSwitch }: {
       </div>
 
       <div className="px-5 py-4">
-        <button className="w-full py-3 rounded-2xl border-2 border-dashed border-gray-200 text-gray-400 text-sm font-medium flex items-center justify-center gap-2">
+        <button
+          onClick={onAddAccount}
+          className="w-full py-3 rounded-2xl border-2 border-dashed border-gray-200 text-gray-500 text-sm font-medium flex items-center justify-center gap-2 active:bg-gray-50 transition-colors"
+        >
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
             <path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
           </svg>
@@ -598,6 +795,12 @@ export default function ProfilePage() {
   if (section === 'notifications')  return <NotificationsSection onBack={() => setSection('settings')} />;
   if (section === 'legal')          return <LegalDocuments onBack={() => setSection('settings')} />;
   if (section === 'closeAccount')   return <CloseAccount onBack={() => setSection('settings')} />;
+  if (section === 'addAccount')     return (
+    <AddAccount
+      onBack={() => setSection('switchAccount')}
+      onDone={() => setSection('switchAccount')}
+    />
+  );
   if (section === 'switchAccount')  return (
     <SwitchAccount
       onBack={() => setSection('main')}
@@ -607,6 +810,7 @@ export default function ProfilePage() {
         setActiveAccount(account);
         router.push('/dashboard');
       }}
+      onAddAccount={() => setSection('addAccount')}
     />
   );
 

@@ -11,6 +11,7 @@ import { createOutgoingTransfer } from '@/lib/integrated-finance';
 import { syncTransactionToHubSpot } from '@/lib/hubspot';
 import { calculatePointsEarned, applyEarnedPoints } from '@/lib/loyalty';
 import { recordCommissionIfReferred } from '@/lib/affiliate';
+import { recordBusinessCommissionFromPersonalWallet } from '@/lib/business-affiliate';
 import type { Currency } from '@/types/wallet';
 
 const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET!);
@@ -91,13 +92,21 @@ export async function POST(req: NextRequest) {
       newTier
     );
 
-    // Fire-and-forget: credit 5% of fees to the affiliate who referred this user (if any)
+    // Fire-and-forget: credit personal affiliate who referred this user (if any)
     recordCommissionIfReferred({
       referredWalletUserId: walletId,
       transactionId: transfer.id,
       amountMinorUnits: amount,
       currency,
     }).catch((err) => console.warn('[affiliate/commission]', err));
+
+    // Fire-and-forget: also credit the business that referred this user via a BIZ- link (if any)
+    recordBusinessCommissionFromPersonalWallet({
+      walletUserId: walletId,
+      transactionId: transfer.id,
+      amountMinorUnits: amount,
+      currency,
+    }).catch((err) => console.warn('[biz-affiliate/commission]', err));
 
     return NextResponse.json({
       success:       true,

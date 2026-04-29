@@ -32,3 +32,11 @@ export async function getBusinessCommissions(affiliateBusinessId: string): Promi
 export async function saveBusinessCommission(commission: BusinessCommission): Promise<void> {
   return fileAdapter.saveBusinessCommission(commission);
 }
+
+export async function savePendingBizReferral(walletUserId: string, bizAffiliateCode: string): Promise<void> {
+  return fileAdapter.savePendingBizReferral({ walletUserId, bizAffiliateCode, capturedAt: new Date().toISOString() });
+}
+
+export async function getPendingBizReferralByWallet(walletUserId: string): Promise<{ bizAffiliateCode: string } | undefined> {
+  return fileAdapter.getPendingBizReferralByWallet(walletUserId);
+}

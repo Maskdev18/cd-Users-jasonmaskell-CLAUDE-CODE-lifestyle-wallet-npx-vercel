@@ -9,6 +9,7 @@ import bcrypt from 'bcryptjs';
 import { SignJWT } from 'jose';
 import { syncWalletRegistration, createOnboardingDeal } from '@/lib/hubspot';
 import { createAffiliateProfile, recordReferral } from '@/lib/affiliate';
+import { savePendingBizReferral } from '@/lib/business-affiliate-db';
 import type { WalletUser } from '@/types/wallet';
 
 const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET!);
@@ -70,13 +71,18 @@ export async function POST(req: NextRequest) {
     // Auto-create affiliate profile so every user gets their referral link immediately
     await createAffiliateProfile(walletId);
 
-    // If a personal referral code was supplied, record the referral link (BIZ- codes are for business only)
-    if (referralCode && !referralCode.startsWith('BIZ-')) {
-      await recordReferral({
-        affiliateCode: referralCode,
-        referredWalletUserId: walletId,
-        referredEmail: email,
-      });
+    if (referralCode) {
+      if (referralCode.startsWith('BIZ-')) {
+        // Store the BIZ- code against this wallet user so it can be attributed
+        // when they later create a business account.
+        await savePendingBizReferral(walletId, referralCode);
+      } else {
+        await recordReferral({
+          affiliateCode: referralCode,
+          referredWalletUserId: walletId,
+          referredEmail: email,
+        });
+      }
     }
 
     // Issue JWT session token

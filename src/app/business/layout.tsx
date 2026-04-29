@@ -18,6 +18,7 @@ import {
   Send,
   Zap,
   Shield,
+  Gift,
 } from 'lucide-react';
 
 interface BusinessInfo {
@@ -34,6 +35,7 @@ const NAV_ITEMS = [
   { href: '/business/payments/bulk-upload', label: 'Bulk Upload', icon: Upload },
   { href: '/business/pos', label: 'Point of Sale', icon: Zap },
   { href: '/business/compliance', label: 'Compliance', icon: Shield },
+  { href: '/business/referrals', label: 'Refer & Earn', icon: Gift },
 ];
 
 export default function BusinessLayout({ children }: { children: React.ReactNode }) {

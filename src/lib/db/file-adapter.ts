@@ -299,3 +299,24 @@ export async function saveBusinessCommission(commission: BusinessCommission): Pr
   if (idx >= 0) all[idx] = commission; else all.push(commission);
   await writeCol('biz-commissions', all);
 }
+
+// ─── Pending Business Referrals ───────────────────────────────────────────────
+// Stores a BIZ- code against a personal wallet user ID at signup.
+// Consumed when they later create a business account.
+
+interface PendingBizReferral {
+  walletUserId: string;
+  bizAffiliateCode: string;
+  capturedAt: string;
+}
+
+export async function savePendingBizReferral(record: PendingBizReferral): Promise<void> {
+  const all = await readCol<PendingBizReferral>('pending-biz-referrals');
+  const idx = all.findIndex((r) => r.walletUserId === record.walletUserId);
+  if (idx >= 0) all[idx] = record; else all.push(record);
+  await writeCol('pending-biz-referrals', all);
+}
+
+export async function getPendingBizReferralByWallet(walletUserId: string): Promise<PendingBizReferral | undefined> {
+  return (await readCol<PendingBizReferral>('pending-biz-referrals')).find((r) => r.walletUserId === walletUserId);
+}

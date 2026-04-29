@@ -7,6 +7,7 @@ import {
   getBusinessAffiliateProfile,
   saveBusinessCommission,
   getBusinessReferralByReferredBusiness,
+  getPendingBizReferralByWallet,
 } from '@/lib/business-affiliate-db';
 
 const PLATFORM_FEE_RATE  = parseFloat(process.env.PLATFORM_FEE_RATE ?? '0.005');
@@ -41,7 +42,7 @@ export async function createBusinessAffiliateProfile(
   businessName: string,
 ): Promise<BusinessAffiliateProfile> {
   const affiliateCode = await generateUniqueCode();
-  const affiliateLink = `${BASE_URL}/business/login?ref=${affiliateCode}`;
+  const affiliateLink = `${BASE_URL}/?ref=${affiliateCode}`;
 
   const profile: BusinessAffiliateProfile = {
     businessId,
@@ -89,6 +90,52 @@ export async function recordBusinessReferral(params: {
   });
 
   return true;
+}
+
+// Credits the referring business when a personal wallet user (who arrived via a
+// BIZ- referral link) makes a transfer, before they have a business account.
+export async function recordBusinessCommissionFromPersonalWallet(params: {
+  walletUserId: string;
+  transactionId: string;
+  amountMinorUnits: number;
+  currency: string;
+}): Promise<BusinessCommission | null> {
+  const { walletUserId, transactionId, amountMinorUnits, currency } = params;
+
+  const pending = await getPendingBizReferralByWallet(walletUserId);
+  if (!pending) return null;
+
+  const profile = await getBusinessAffiliateProfileByCode(pending.bizAffiliateCode);
+  if (!profile) return null;
+
+  const feeMinorUnits = Math.floor(amountMinorUnits * PLATFORM_FEE_RATE);
+  if (feeMinorUnits <= 0) return null;
+
+  const commissionMinorUnits = Math.floor(feeMinorUnits * COMMISSION_RATE);
+  if (commissionMinorUnits <= 0) return null;
+
+  const commission: BusinessCommission = {
+    id: uuidv4(),
+    affiliateBusinessId: profile.businessId,
+    referredBusinessId: `personal:${walletUserId}`,
+    transactionId,
+    currency,
+    transactionAmountMinorUnits: amountMinorUnits,
+    feeMinorUnits,
+    commissionMinorUnits,
+    status: 'credited',
+    createdAt: new Date().toISOString(),
+  };
+
+  await saveBusinessCommission(commission);
+
+  await saveBusinessAffiliateProfile({
+    ...profile,
+    totalEarnedMinorUnits: profile.totalEarnedMinorUnits + commissionMinorUnits,
+    pendingMinorUnits: profile.pendingMinorUnits + commissionMinorUnits,
+  });
+
+  return commission;
 }
 
 export async function recordBusinessCommissionIfReferred(params: {

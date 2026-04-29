@@ -45,16 +45,16 @@ export default function BusinessReferralsPage() {
   function shareWhatsApp() {
     if (!profile) return;
     const text = encodeURIComponent(
-      `${profile.businessName} recommends Lifestyle Money for business banking.\n\nMulti-currency accounts, bulk payments, QR payment collection, and more. Sign up using our referral link:\n${profile.affiliateLink}`
+      `${profile.businessName} recommends Lifestyle Money.\n\nCreate a free wallet to send & receive payments, then open a business account for bulk payments, QR payment collection, and more.\n\nSign up here:\n${profile.affiliateLink}`
     );
     window.open(`https://wa.me/?text=${text}`, '_blank');
   }
 
   function shareEmail() {
     if (!profile) return;
-    const subject = encodeURIComponent(`${profile.businessName} recommends Lifestyle Money for your business`);
+    const subject = encodeURIComponent(`${profile.businessName} recommends Lifestyle Money`);
     const body = encodeURIComponent(
-      `Hi,\n\n${profile.businessName} uses Lifestyle Money for business banking and payments — and we think it would suit your business too.\n\nFeatures include:\n• Multi-currency accounts (GBP, EUR, USD)\n• Bulk payment uploads\n• QR payment collection at point of sale\n• Real-time transaction notifications\n\nSign up using our referral link:\n${profile.affiliateLink}\n\nBest regards,\n${profile.businessName}`
+      `Hi,\n\n${profile.businessName} uses Lifestyle Money — and we think you'd love it too.\n\nStart by creating a free personal wallet, then open a business account for:\n• Multi-currency accounts (GBP, EUR, USD)\n• Bulk payment uploads\n• QR payment collection at point of sale\n• Real-time transaction notifications\n\nSign up using our referral link:\n${profile.affiliateLink}\n\nBest regards,\n${profile.businessName}`
     );
     window.open(`mailto:?subject=${subject}&body=${body}`, '_self');
   }
@@ -62,7 +62,7 @@ export default function BusinessReferralsPage() {
   function shareSMS() {
     if (!profile) return;
     const body = encodeURIComponent(
-      `${profile.businessName} recommends Lifestyle Money for business banking. Sign up here: ${profile.affiliateLink}`
+      `${profile.businessName} recommends Lifestyle Money. Create your free wallet and business account here: ${profile.affiliateLink}`
     );
     window.open(`sms:?body=${body}`, '_self');
   }
@@ -72,7 +72,7 @@ export default function BusinessReferralsPage() {
     if (navigator.share) {
       navigator.share({
         title: `${profile.businessName} recommends Lifestyle Money`,
-        text: `${profile.businessName} recommends Lifestyle Money for business banking.`,
+        text: `${profile.businessName} recommends Lifestyle Money. Sign up with our referral link.`,
         url: profile.affiliateLink,
       }).catch(() => {});
     } else {
@@ -96,7 +96,7 @@ export default function BusinessReferralsPage() {
         <div>
           <h1 className="text-xl font-bold text-slate-900">Refer a Business</h1>
           <p className="text-xs text-slate-500">
-            Earn 5% of platform fees from every business you refer — forever
+            Share your link — earn 5% of fees from every business that signs up through you
           </p>
         </div>
       </div>
@@ -216,9 +216,10 @@ export default function BusinessReferralsPage() {
       <div className="bg-slate-900 rounded-2xl p-5 space-y-4">
         <p className="text-white font-semibold text-sm">How it works</p>
         {[
-          { n: '1', t: 'Share your business link', d: 'Send your unique BIZ- referral link to other business owners via WhatsApp, email, or SMS — it sends in your business name, not your personal name.' },
-          { n: '2', t: 'They register a business account', d: 'When they sign up using your link, they\'re linked to your business account for tracking.' },
-          { n: '3', t: 'You earn 5% — forever', d: 'You receive 5% of all platform fees paid by every business you refer, credited to your business account.' },
+          { n: '1', t: 'Share your link', d: 'Send your unique referral link to potential business users via WhatsApp, email, or SMS.' },
+          { n: '2', t: 'They create a personal account first', d: 'They sign up for a lifestyle.money personal wallet using your link — your referral is saved automatically at this step.' },
+          { n: '3', t: 'They open a business account', d: 'Once they register their business on lifestyle.money, your referral is attributed to your business.' },
+          { n: '4', t: 'You earn 5% — forever', d: 'You receive 5% of all platform fees paid by every business you refer, credited to your business account.' },
         ].map(({ n, t, d }) => (
           <div key={n} className="flex gap-3">
             <div className="w-6 h-6 rounded-full bg-amber-500 flex items-center justify-center shrink-0 text-white text-[11px] font-bold mt-0.5">{n}</div>
@@ -228,6 +229,7 @@ export default function BusinessReferralsPage() {
             </div>
           </div>
         ))}
+
       </div>
 
       {/* Tabs */}
@@ -292,7 +294,12 @@ export default function BusinessReferralsPage() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-slate-900">Commission earned</p>
-                  <p className="text-xs text-slate-400">{fmtDate(c.createdAt)} · 5% of {fmtGbp(c.feeMinorUnits)} fee</p>
+                  <p className="text-xs text-slate-400">
+                    {fmtDate(c.createdAt)} · 5% of {fmtGbp(c.feeMinorUnits)} fee
+                    {c.referredBusinessId.startsWith('personal:') && (
+                      <span className="ml-1 text-indigo-500">(personal account)</span>
+                    )}
+                  </p>
                 </div>
                 <div className="text-right">
                   <p className="text-green-600 font-bold text-sm">+{fmtGbp(c.commissionMinorUnits)}</p>
@@ -317,7 +324,7 @@ export default function BusinessReferralsPage() {
             <div className="w-10 h-1 rounded-full bg-gray-200 mx-auto mb-5" />
             <h2 className="text-center text-lg font-bold text-slate-900 mb-1">Referral QR Code</h2>
             <p className="text-center text-xs text-slate-400 mb-1">
-              Businesses can scan this to register using your referral
+              Scan to sign up for Lifestyle Money with your referral code
             </p>
             <p className="text-center text-xs font-semibold text-amber-600 mb-5">
               Sent as: {profile.businessName}

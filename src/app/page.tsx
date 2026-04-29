@@ -14,12 +14,9 @@ export default function Home() {
     const params = new URLSearchParams(window.location.search);
     const code = params.get('ref');
     if (code) {
-      if (code.startsWith('BIZ-')) {
-        // Business referral link — send them to business registration
-        window.location.replace(`/business/login?ref=${encodeURIComponent(code)}`);
-      } else {
-        setRefCode(code);
-      }
+      // Keep BIZ- codes on the personal signup flow — they'll be stored as a
+      // pending referral and attributed when the user later creates a business account.
+      setRefCode(code);
     }
   }, []);
 

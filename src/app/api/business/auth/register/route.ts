@@ -5,6 +5,7 @@ import { getBusinessAccountByEmail, saveBusinessAccount } from '@/lib/business-d
 import { signBusinessToken, buildSessionCookie } from '@/lib/business-auth';
 import { BusinessAccount } from '@/types/business';
 import { createBusinessAffiliateProfile, recordBusinessReferral, isBusinessReferralCode } from '@/lib/business-affiliate';
+import { getPendingBizReferralByWallet } from '@/lib/business-affiliate-db';
 
 export async function POST(req: NextRequest) {
   try {
@@ -78,10 +79,13 @@ export async function POST(req: NextRequest) {
     // Auto-create business affiliate profile so every business gets their referral link immediately
     await createBusinessAffiliateProfile(account.id, account.businessName);
 
-    // Record referral if a BIZ- code was supplied
-    if (referralCode && isBusinessReferralCode(referralCode)) {
+    // Resolve which BIZ- code to attribute: prefer one stored at personal signup
+    // (the normal path), fall back to any code supplied directly in this request.
+    const pendingRef = await getPendingBizReferralByWallet(walletUserId);
+    const bizRefCode = (pendingRef?.bizAffiliateCode) ?? (referralCode && isBusinessReferralCode(referralCode) ? referralCode : null);
+    if (bizRefCode) {
       await recordBusinessReferral({
-        affiliateCode: referralCode,
+        affiliateCode: bizRefCode,
         referredBusinessId: account.id,
         referredBusinessName: account.businessName,
         referredEmail: account.email,
