@@ -1,11 +1,5 @@
-/**
- * Isomorphic storage adapter.
- * Uses Vercel KV when KV_REST_API_URL is set (production), otherwise reads/writes
- * JSON files from /data (local dev).
- */
 import fs from 'fs';
 import path from 'path';
-import { kv } from '@vercel/kv';
 import {
   BusinessAccount,
   BulkPaymentBatch,
@@ -16,10 +10,7 @@ import {
 import type { AffiliateProfile, AffiliateReferral, AffiliateCommission, BusinessAffiliateProfile, BusinessReferral, BusinessCommission } from '@/types/affiliate';
 import type { WhitelistedPayee } from '@/types/compliance';
 
-const USE_KV = !!(process.env.KV_REST_API_URL);
 const DATA_DIR = path.join(process.cwd(), 'data');
-
-// ─── Internal helpers ─────────────────────────────────────────────────────────
 
 function readFile<T>(file: string, fallback: T): T {
   try {
@@ -35,12 +26,10 @@ function writeFile<T>(file: string, data: T): void {
 }
 
 async function readCol<T>(key: string): Promise<T[]> {
-  if (USE_KV) return (await kv.get<T[]>(key)) ?? [];
   return readFile<T[]>(`${key}.json`, []);
 }
 
 async function writeCol<T>(key: string, data: T[]): Promise<void> {
-  if (USE_KV) { await kv.set(key, data); return; }
   writeFile(`${key}.json`, data);
 }
 

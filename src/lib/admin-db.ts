@@ -1,13 +1,25 @@
 import fs from 'fs';
 import path from 'path';
-import { kv } from '@vercel/kv';
+import { Redis } from '@upstash/redis';
 import type { AdminUser, AdminAuditEntry } from '@/types/admin';
 
-const USE_KV = !!(process.env.KV_REST_API_URL);
+const USE_REDIS = !!(process.env.UPSTASH_REDIS_REST_URL);
 const DATA_DIR = path.join(process.cwd(), 'data');
 
+let _redis: Redis | null = null;
+function getRedis(): Redis {
+  if (!_redis) _redis = new Redis({
+    url: process.env.UPSTASH_REDIS_REST_URL!,
+    token: process.env.UPSTASH_REDIS_REST_TOKEN!,
+  });
+  return _redis;
+}
+
 async function readCol<T>(key: string): Promise<T[]> {
-  if (USE_KV) return (await kv.get<T[]>(key)) ?? [];
+  if (USE_REDIS) {
+    const kv = getRedis();
+    return (await kv.get<T[]>(`lm:admin:${key}`)) ?? [];
+  }
   try {
     const p = path.join(DATA_DIR, `${key}.json`);
     if (fs.existsSync(p)) return JSON.parse(fs.readFileSync(p, 'utf-8'));
@@ -16,7 +28,11 @@ async function readCol<T>(key: string): Promise<T[]> {
 }
 
 async function writeCol<T>(key: string, data: T[]): Promise<void> {
-  if (USE_KV) { await kv.set(key, data); return; }
+  if (USE_REDIS) {
+    const kv = getRedis();
+    await kv.set(`lm:admin:${key}`, data);
+    return;
+  }
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.writeFileSync(path.join(DATA_DIR, `${key}.json`), JSON.stringify(data, null, 2));
 }
