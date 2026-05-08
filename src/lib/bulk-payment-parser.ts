@@ -160,25 +160,7 @@ export function validateAndTransform(
       continue;
     }
 
-    // Sort code format
-    if (paymentType === 'faster_payments') {
-      const sc = data.sort_code.replace(/-/g, '');
-      if (!/^\d{6}$/.test(sc)) {
-        errors.push({ row: rowNumber, field: 'sort_code', message: 'Must be 6 digits (e.g. 20-00-00)' });
-        continue;
-      }
-    }
-
-    // IBAN format
-    if (paymentType === 'sepa') {
-      const iban = data.iban.replace(/\s/g, '');
-      if (!/^[A-Z]{2}\d{2}[A-Z0-9]{1,30}$/.test(iban)) {
-        errors.push({ row: rowNumber, field: 'iban', message: 'Invalid IBAN format' });
-        continue;
-      }
-    }
-
-    // Reference length (FPS max 18 chars)
+    // Reference length
     if (data.reference.length > 18) {
       errors.push({ row: rowNumber, field: 'reference', message: 'Max 18 characters' });
       continue;
