@@ -11,6 +11,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { jwtVerify } from 'jose';
+import { getWalletUserById, saveWalletUser } from '@/lib/db/file-adapter';
 
 const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET!);
 const SUMSUB_APP_TOKEN = process.env.SUMSUB_APP_TOKEN;
@@ -73,8 +74,19 @@ export async function POST(req: NextRequest) {
       details
     );
 
-    // TODO: Save identity details and applicantId to your database
-    // await db.walletUsers.update(payload.walletId, { ...details, kycProviderRef: applicantId, kycStatus: 'in_progress' })
+    // Persist DOB and KYC state to wallet user record
+    const walletId = payload.walletId as string;
+    const existing = await getWalletUserById(walletId);
+    if (existing) {
+      await saveWalletUser({
+        ...existing,
+        dateOfBirth,
+        phone,
+        kycStatus: 'in_progress',
+        kycProviderRef: applicantId,
+      });
+    }
+    // If user record not yet in DB (sandbox), it will be created on verification webhook
 
     return NextResponse.json({
       success: true,

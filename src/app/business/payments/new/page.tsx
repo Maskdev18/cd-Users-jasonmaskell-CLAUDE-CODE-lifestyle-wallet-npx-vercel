@@ -12,33 +12,18 @@ import {
   CheckCircle2,
   ChevronRight,
   Plus,
+  Wallet,
 } from 'lucide-react';
 
-type PaymentType = 'faster_payments' | 'sepa' | 'wallet_transfer';
 type Currency = 'GBP' | 'EUR';
 
 interface SavedPayee {
   id: string;
   name: string;
-  paymentType: PaymentType;
-  accountNumber?: string;
-  sortCode?: string;
-  iban?: string;
-  bic?: string;
+  paymentType: 'wallet_transfer';
   walletId?: string;
   defaultReference?: string;
   currency: Currency;
-}
-
-const PAYMENT_TYPE_LABELS: Record<PaymentType, string> = {
-  faster_payments: 'Faster Payments (UK)',
-  sepa: 'SEPA Transfer (EU)',
-  wallet_transfer: 'Wallet Transfer',
-};
-
-function formatSortCode(val: string) {
-  const digits = val.replace(/\D/g, '').slice(0, 6);
-  return digits.replace(/(\d{2})(?=\d)/g, '$1-').replace(/-$/, '');
 }
 
 function amountToPence(val: string): number {
@@ -54,46 +39,30 @@ function fmtAmount(minor: number, currency: Currency) {
 export default function NewPaymentPage() {
   const router = useRouter();
 
-  // Form state
-  const [paymentType, setPaymentType] = useState<PaymentType>('faster_payments');
   const [currency, setCurrency] = useState<Currency>('GBP');
   const [recipientName, setRecipientName] = useState('');
-  const [accountNumber, setAccountNumber] = useState('');
-  const [sortCode, setSortCode] = useState('');
-  const [iban, setIban] = useState('');
-  const [bic, setBic] = useState('');
   const [walletId, setWalletId] = useState('');
   const [amountStr, setAmountStr] = useState('');
   const [reference, setReference] = useState('');
   const [description, setDescription] = useState('');
   const [saveAsPayee, setSaveAsPayee] = useState(false);
 
-  // UI state
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState<{ batchId: string; message: string } | null>(null);
 
-  // Saved payees
   const [payees, setPayees] = useState<SavedPayee[]>([]);
   const [payeesLoading, setPayeesLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadPayees();
-  }, []);
-
-  // Auto-set currency based on payment type
-  useEffect(() => {
-    if (paymentType === 'sepa') setCurrency('EUR');
-    else if (paymentType === 'faster_payments') setCurrency('GBP');
-  }, [paymentType]);
+  useEffect(() => { loadPayees(); }, []);
 
   const loadPayees = async () => {
     try {
       const res = await fetch('/api/business/payees');
       if (res.ok) {
         const d = await res.json();
-        setPayees(d.payees || []);
+        setPayees((d.payees || []).filter((p: SavedPayee) => p.paymentType === 'wallet_transfer'));
       }
     } finally {
       setPayeesLoading(false);
@@ -102,12 +71,7 @@ export default function NewPaymentPage() {
 
   const fillFromPayee = (payee: SavedPayee) => {
     setRecipientName(payee.name);
-    setPaymentType(payee.paymentType);
     setCurrency(payee.currency);
-    setAccountNumber(payee.accountNumber || '');
-    setSortCode(payee.sortCode ? formatSortCode(payee.sortCode) : '');
-    setIban(payee.iban || '');
-    setBic(payee.bic || '');
     setWalletId(payee.walletId || '');
     setReference(payee.defaultReference || '');
   };
@@ -126,35 +90,23 @@ export default function NewPaymentPage() {
     e.preventDefault();
     setError('');
     setSubmitting(true);
-
-    const amount = amountToPence(amountStr);
-
     try {
       const res = await fetch('/api/business/payments/single', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           recipientName,
-          paymentType,
-          accountNumber,
-          sortCode: sortCode.replace(/-/g, ''),
-          iban,
-          bic,
+          paymentType: 'wallet_transfer',
           walletId,
-          amount,
+          amount: amountToPence(amountStr),
           currency,
           reference,
           description,
           saveAsPayee,
         }),
       });
-
       const d = await res.json();
-      if (!res.ok) {
-        setError(d.error || 'Payment failed');
-        return;
-      }
-
+      if (!res.ok) { setError(d.error || 'Payment failed'); return; }
       setSuccess({ batchId: d.batchId, message: d.message });
       if (saveAsPayee) loadPayees();
     } catch {
@@ -167,10 +119,6 @@ export default function NewPaymentPage() {
   const resetForm = () => {
     setSuccess(null);
     setRecipientName('');
-    setAccountNumber('');
-    setSortCode('');
-    setIban('');
-    setBic('');
     setWalletId('');
     setAmountStr('');
     setReference('');
@@ -179,7 +127,6 @@ export default function NewPaymentPage() {
     setError('');
   };
 
-  // ── Success state ──────────────────────────────────────────────────────────
   if (success) {
     return (
       <div className="max-w-lg mx-auto mt-12 text-center space-y-5">
@@ -211,7 +158,6 @@ export default function NewPaymentPage() {
     );
   }
 
-  // ── Form ───────────────────────────────────────────────────────────────────
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <div className="flex items-center gap-3">
@@ -223,12 +169,11 @@ export default function NewPaymentPage() {
         </Link>
         <div>
           <h1 className="text-2xl font-bold text-slate-900">New Payment</h1>
-          <p className="text-slate-500 text-sm mt-0.5">Send a single payment — requires wallet owner approval</p>
+          <p className="text-slate-500 text-sm mt-0.5">Send to a Lifestyle Money wallet — requires wallet owner approval</p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Payment form */}
         <form onSubmit={handleSubmit} className="lg:col-span-2 space-y-5">
           {error && (
             <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
@@ -236,52 +181,35 @@ export default function NewPaymentPage() {
             </div>
           )}
 
-          {/* Payment type + currency */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
-            <p className="text-sm font-semibold text-slate-700">Payment Method</p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {(['faster_payments', 'sepa', 'wallet_transfer'] as PaymentType[]).map((t) => (
+          {/* Currency */}
+          <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+            <div className="flex items-center gap-2">
+              <Wallet size={15} className="text-amber-500" />
+              <p className="text-sm font-semibold text-slate-700">Lifestyle Money Wallet Transfer</p>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {(['GBP', 'EUR'] as Currency[]).map((c) => (
                 <button
-                  key={t}
+                  key={c}
                   type="button"
-                  onClick={() => setPaymentType(t)}
-                  className={`px-3 py-2.5 rounded-lg text-xs font-medium text-center border transition-colors ${
-                    paymentType === t
+                  onClick={() => setCurrency(c)}
+                  className={`py-2 rounded-lg text-xs font-medium border transition-colors ${
+                    currency === c
                       ? 'bg-amber-500 border-amber-500 text-slate-900'
-                      : 'border-slate-200 text-slate-600 hover:border-amber-300 hover:bg-amber-50'
+                      : 'border-slate-200 text-slate-600 hover:border-amber-300'
                   }`}
                 >
-                  {PAYMENT_TYPE_LABELS[t]}
+                  {c === 'GBP' ? '🇬🇧 GBP' : '🇪🇺 EUR'}
                 </button>
               ))}
             </div>
-
-            {paymentType === 'wallet_transfer' && (
-              <div className="grid grid-cols-2 gap-2">
-                {(['GBP', 'EUR'] as Currency[]).map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setCurrency(c)}
-                    className={`py-2 rounded-lg text-xs font-medium border transition-colors ${
-                      currency === c
-                        ? 'bg-amber-500 border-amber-500 text-slate-900'
-                        : 'border-slate-200 text-slate-600 hover:border-amber-300'
-                    }`}
-                  >
-                    {c}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
 
-          {/* Recipient details */}
+          {/* Recipient */}
           <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
-            <p className="text-sm font-semibold text-slate-700">Recipient Details</p>
-
+            <p className="text-sm font-semibold text-slate-700">Recipient</p>
             <div>
-              <label className="text-xs text-slate-500 block mb-1">Recipient / Company Name *</label>
+              <label className="text-xs text-slate-500 block mb-1">Name *</label>
               <input
                 type="text"
                 value={recipientName}
@@ -291,81 +219,22 @@ export default function NewPaymentPage() {
                 placeholder="e.g. Acme Ltd"
               />
             </div>
-
-            {paymentType === 'faster_payments' && (
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs text-slate-500 block mb-1">Sort Code *</label>
-                  <input
-                    type="text"
-                    value={sortCode}
-                    onChange={(e) => setSortCode(formatSortCode(e.target.value))}
-                    required
-                    className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-400"
-                    placeholder="00-00-00"
-                    maxLength={8}
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-slate-500 block mb-1">Account Number *</label>
-                  <input
-                    type="text"
-                    value={accountNumber}
-                    onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                    required
-                    className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-400"
-                    placeholder="12345678"
-                    maxLength={8}
-                  />
-                </div>
-              </div>
-            )}
-
-            {paymentType === 'sepa' && (
-              <div className="grid grid-cols-2 gap-3">
-                <div className="col-span-2">
-                  <label className="text-xs text-slate-500 block mb-1">IBAN *</label>
-                  <input
-                    type="text"
-                    value={iban}
-                    onChange={(e) => setIban(e.target.value.toUpperCase())}
-                    required
-                    className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-400"
-                    placeholder="GB00 XXXX 0000 0000 0000 00"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-slate-500 block mb-1">BIC / SWIFT</label>
-                  <input
-                    type="text"
-                    value={bic}
-                    onChange={(e) => setBic(e.target.value.toUpperCase())}
-                    className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-400"
-                    placeholder="XXXXXXXX"
-                  />
-                </div>
-              </div>
-            )}
-
-            {paymentType === 'wallet_transfer' && (
-              <div>
-                <label className="text-xs text-slate-500 block mb-1">Wallet ID *</label>
-                <input
-                  type="text"
-                  value={walletId}
-                  onChange={(e) => setWalletId(e.target.value)}
-                  required
-                  className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-400"
-                  placeholder="user_xxxxxxxx"
-                />
-              </div>
-            )}
+            <div>
+              <label className="text-xs text-slate-500 block mb-1">Wallet ID or Email *</label>
+              <input
+                type="text"
+                value={walletId}
+                onChange={(e) => setWalletId(e.target.value)}
+                required
+                className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-400"
+                placeholder="lm-xxxxxxxx or user@example.com"
+              />
+            </div>
           </div>
 
           {/* Amount + reference */}
           <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
             <p className="text-sm font-semibold text-slate-700">Payment Details</p>
-
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-xs text-slate-500 block mb-1">Amount *</label>
@@ -383,9 +252,7 @@ export default function NewPaymentPage() {
                   />
                 </div>
                 {amountStr && (
-                  <p className="text-xs text-slate-400 mt-1">
-                    = {fmtAmount(amountToPence(amountStr), currency)}
-                  </p>
+                  <p className="text-xs text-slate-400 mt-1">= {fmtAmount(amountToPence(amountStr), currency)}</p>
                 )}
               </div>
               <div>
@@ -401,7 +268,6 @@ export default function NewPaymentPage() {
                 />
               </div>
             </div>
-
             <div>
               <label className="text-xs text-slate-500 block mb-1">Description (optional)</label>
               <input
@@ -414,7 +280,6 @@ export default function NewPaymentPage() {
             </div>
           </div>
 
-          {/* Save payee */}
           <label className="flex items-center gap-3 p-4 bg-white rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50 transition-colors">
             <input
               type="checkbox"
@@ -434,11 +299,7 @@ export default function NewPaymentPage() {
             disabled={submitting}
             className="w-full flex items-center justify-center gap-2 bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-slate-900 font-bold px-6 py-3.5 rounded-xl text-sm transition-colors"
           >
-            {submitting ? (
-              <RefreshCw size={16} className="animate-spin" />
-            ) : (
-              <Send size={16} />
-            )}
+            {submitting ? <RefreshCw size={16} className="animate-spin" /> : <Send size={16} />}
             {submitting ? 'Submitting...' : 'Submit for Approval'}
           </button>
 
@@ -447,14 +308,13 @@ export default function NewPaymentPage() {
           </p>
         </form>
 
-        {/* Saved payees sidebar */}
+        {/* Saved payees */}
         <div className="space-y-4">
           <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
             <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-100">
               <Star size={14} className="text-amber-500" />
               <p className="text-sm font-semibold text-slate-700">Saved Payees</p>
             </div>
-
             {payeesLoading ? (
               <div className="p-6 text-center">
                 <RefreshCw size={16} className="animate-spin text-slate-400 mx-auto" />
@@ -469,22 +329,11 @@ export default function NewPaymentPage() {
                 {payees.map((payee) => (
                   <div key={payee.id} className="group px-4 py-3 hover:bg-slate-50 transition-colors">
                     <div className="flex items-start gap-2">
-                      <button
-                        type="button"
-                        onClick={() => fillFromPayee(payee)}
-                        className="flex-1 text-left min-w-0"
-                      >
+                      <button type="button" onClick={() => fillFromPayee(payee)} className="flex-1 text-left min-w-0">
                         <p className="text-sm font-medium text-slate-900 truncate">{payee.name}</p>
-                        <p className="text-xs text-slate-400 mt-0.5">
-                          {PAYMENT_TYPE_LABELS[payee.paymentType]} · {payee.currency}
-                        </p>
-                        {payee.accountNumber && (
-                          <p className="text-[11px] font-mono text-slate-400">
-                            {payee.sortCode} / {payee.accountNumber}
-                          </p>
-                        )}
-                        {payee.iban && (
-                          <p className="text-[11px] font-mono text-slate-400 truncate">{payee.iban}</p>
+                        <p className="text-xs text-slate-400 mt-0.5">Wallet · {payee.currency}</p>
+                        {payee.walletId && (
+                          <p className="text-[11px] font-mono text-slate-400 truncate">{payee.walletId}</p>
                         )}
                       </button>
                       <div className="flex items-center gap-1 flex-shrink-0">
@@ -516,8 +365,8 @@ export default function NewPaymentPage() {
           </div>
 
           <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
-            <p className="text-xs font-semibold text-amber-800 mb-1">Need to pay multiple recipients?</p>
-            <p className="text-xs text-amber-700 mb-3">Upload a CSV or Excel file to send up to 500 payments at once.</p>
+            <p className="text-xs font-semibold text-amber-800 mb-1">Paying multiple recipients?</p>
+            <p className="text-xs text-amber-700 mb-3">Upload a CSV or Excel file to send up to 500 wallet payments at once.</p>
             <Link
               href="/business/payments/bulk-upload"
               className="flex items-center gap-1.5 text-xs font-semibold text-amber-700 hover:text-amber-800"

@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Building2, Eye, EyeOff, ArrowRight, Loader2, User, Briefcase, Building } from 'lucide-react';
+import { Building2, Eye, EyeOff, ArrowRight, Loader2, User, Briefcase, Building, Info, Users } from 'lucide-react';
 import type { ComplianceTier } from '@/types/business';
 
 type Mode = 'login' | 'register';
@@ -21,7 +21,7 @@ const TIER_OPTIONS: TierOption[] = [
   {
     value: 'sole_trader',
     label: 'Sole Trader',
-    description: 'Individual trading under their own name',
+    description: 'Individual trading under their own name — personal wallet required',
     icon: <User size={20} />,
     accentClass: 'text-emerald-600',
     selectedClass: 'border-emerald-500 bg-emerald-50',
@@ -29,7 +29,7 @@ const TIER_OPTIONS: TierOption[] = [
   {
     value: 'sme',
     label: 'SME',
-    description: 'Small or medium-sized business',
+    description: 'Small or medium-sized business with a registered company number',
     icon: <Briefcase size={20} />,
     accentClass: 'text-blue-600',
     selectedClass: 'border-blue-500 bg-blue-50',
@@ -37,7 +37,7 @@ const TIER_OPTIONS: TierOption[] = [
   {
     value: 'corporate',
     label: 'Corporate',
-    description: 'Large company or group entity',
+    description: 'Large company or group entity with a registered company number',
     icon: <Building size={20} />,
     accentClass: 'text-purple-600',
     selectedClass: 'border-purple-500 bg-purple-50',
@@ -246,22 +246,40 @@ export default function BusinessLoginPage() {
                     />
                   </div>
 
+                  {/* ── Sole trader: personal account required notice ── */}
+                  {complianceTier === 'sole_trader' && (
+                    <div className="flex gap-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                      <Info size={16} className="text-emerald-600 shrink-0 mt-0.5" />
+                      <p className="text-xs text-emerald-800">
+                        A <strong>personal lifestyle.money wallet</strong> is required before opening a Sole Trader account. Your Wallet ID links this business to your personal identity verification.
+                      </p>
+                    </div>
+                  )}
+
                   {/* ── SME / Corporate extra fields ─────────────── */}
                   {isOrgTier && (
                     <div className="space-y-3 bg-slate-50 rounded-xl p-4 border border-slate-200">
-                      <p className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Company Details</p>
+                      <div className="flex items-center justify-between">
+                        <p className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Company Details</p>
+                        <div className="flex items-center gap-1.5 text-blue-600">
+                          <Users size={13} />
+                          <span className="text-xs font-medium">Multi-signatory payments supported</span>
+                        </div>
+                      </div>
                       <div className="grid grid-cols-2 gap-3">
                         <div>
                           <label className="block text-xs font-medium text-slate-700 mb-1">
-                            Company Number <span className="text-slate-400 font-normal">(optional)</span>
+                            Company Number <span className="text-red-500">*</span>
                           </label>
                           <input
                             type="text"
+                            required={isOrgTier}
                             value={companyNumber}
                             onChange={(e) => setCompanyNumber(e.target.value)}
                             placeholder="12345678"
                             className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 bg-white"
                           />
+                          <p className="text-xs text-slate-400 mt-1">Verified via Companies House</p>
                         </div>
                         <div>
                           <label className="block text-xs font-medium text-slate-700 mb-1">
@@ -337,18 +355,25 @@ export default function BusinessLoginPage() {
                   {/* ── Wallet link ───────────────────────────────── */}
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Wallet Owner ID
-                      <span className="text-slate-400 font-normal ml-1">(from your lifestyle.money wallet)</span>
+                      {complianceTier === 'sole_trader' ? (
+                        <>Personal Wallet ID <span className="text-red-500">*</span></>
+                      ) : (
+                        <>Primary Wallet Owner ID <span className="text-slate-400 font-normal">(optional)</span></>
+                      )}
                     </label>
                     <input
                       type="text"
-                      required
+                      required={complianceTier === 'sole_trader'}
                       value={walletUserId}
                       onChange={(e) => setWalletUserId(e.target.value)}
                       placeholder="lm-xxxxxxxx"
                       className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 font-mono"
                     />
-                    <p className="text-xs text-slate-400 mt-1">Payments require approval from this wallet owner</p>
+                    <p className="text-xs text-slate-400 mt-1">
+                      {complianceTier === 'sole_trader'
+                        ? 'Must match your existing personal wallet account'
+                        : 'Link a personal wallet for payment approvals — can be added later'}
+                    </p>
                   </div>
 
                   {/* ── Trading address ───────────────────────────── */}

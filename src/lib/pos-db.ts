@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { Redis } from '@upstash/redis';
-import type { POSApiKey, POSCharge } from '@/types/pos';
+import type { POSApiKey, POSCharge, AgeGateAttempt } from '@/types/pos';
 
 const USE_REDIS = !!(process.env.UPSTASH_REDIS_REST_URL);
 const DATA_DIR = path.join(process.cwd(), 'data');
@@ -75,4 +75,24 @@ export async function savePOSCharge(charge: POSCharge): Promise<void> {
   const idx = all.findIndex((c) => c.id === charge.id);
   if (idx >= 0) all[idx] = charge; else all.push(charge);
   await writeCol('pos-charges', all);
+}
+
+// ─── Age Gate Log ─────────────────────────────────────────────────────────────
+
+export async function saveAgeGateAttempt(attempt: AgeGateAttempt): Promise<void> {
+  const all = await readCol<AgeGateAttempt>('age-gate-log');
+  all.push(attempt);
+  await writeCol('age-gate-log', all);
+}
+
+export async function getAgeGateAttempts(businessId: string): Promise<AgeGateAttempt[]> {
+  return (await readCol<AgeGateAttempt>('age-gate-log'))
+    .filter((a) => a.businessId === businessId)
+    .sort((a, b) => new Date(b.attemptedAt).getTime() - new Date(a.attemptedAt).getTime());
+}
+
+export async function getPOSApiKeyById(id: string, businessId: string): Promise<POSApiKey | undefined> {
+  return (await readCol<POSApiKey>('pos-api-keys')).find(
+    (k) => k.id === id && k.businessId === businessId && !k.revokedAt,
+  );
 }

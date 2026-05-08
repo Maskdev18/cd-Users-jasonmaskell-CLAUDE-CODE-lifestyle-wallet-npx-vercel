@@ -1,7 +1,129 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Building2, Mail, Phone, MapPin, RefreshCw, CheckCircle2, Clock, Edit2, Copy, CheckCheck } from 'lucide-react';
+import { Building2, Mail, Phone, MapPin, RefreshCw, CheckCircle2, Clock, Edit2, Copy, CheckCheck, FileText, Download, ChevronDown, ChevronRight } from 'lucide-react';
+
+interface StatementMonth {
+  year: number;
+  month: number;
+  label: string;
+  transactionCount: number;
+  totalOut: number;
+  currency: string;
+}
+
+interface StatementYear {
+  year: number;
+  months: StatementMonth[];
+}
+
+function StatementsPanel() {
+  const [years, setYears] = useState<StatementYear[]>([]);
+  const [openYear, setOpenYear] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [downloading, setDownloading] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch('/api/business/statements')
+      .then((r) => r.json())
+      .then((d) => {
+        setYears(d.years ?? []);
+        if (d.years?.length) setOpenYear(d.years[0].year);
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  function fmtAmt(n: number) { return `£${(n / 100).toFixed(2)}`; }
+
+  async function downloadCSV(year: number, month: number, label: string) {
+    const key = `${year}-${month}-csv`;
+    setDownloading(key);
+    try {
+      const res = await fetch(`/api/business/statements/download?year=${year}&month=${month}&format=csv`);
+      if (!res.ok) throw new Error('Download failed');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lifestyle-money-business-statement-${year}-${String(month).padStart(2, '0')}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } finally {
+      setDownloading(null);
+    }
+  }
+
+  function openPDF(year: number, month: number) {
+    window.open(`/business/statements/print?year=${year}&month=${month}`, '_blank');
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center gap-2 py-6 text-slate-400 text-sm">
+        <RefreshCw size={14} className="animate-spin" /> Loading statements…
+      </div>
+    );
+  }
+
+  if (!years.length) {
+    return <p className="text-sm text-slate-400 py-4">No statements available yet.</p>;
+  }
+
+  return (
+    <div className="space-y-3">
+      {years.map((yr) => (
+        <div key={yr.year} className="border border-slate-200 rounded-xl overflow-hidden">
+          <button
+            className="w-full flex items-center justify-between px-4 py-3 bg-slate-50 hover:bg-slate-100 transition-colors text-left"
+            onClick={() => setOpenYear(openYear === yr.year ? null : yr.year)}
+          >
+            <span className="text-sm font-semibold text-slate-800">{yr.year}</span>
+            {openYear === yr.year
+              ? <ChevronDown size={16} className="text-slate-500" />
+              : <ChevronRight size={16} className="text-slate-500" />}
+          </button>
+
+          {openYear === yr.year && (
+            <div className="divide-y divide-slate-100">
+              {yr.months.map((m) => {
+                const csvKey = `${m.year}-${m.month}-csv`;
+                return (
+                  <div key={`${m.year}-${m.month}`} className="px-4 py-3 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-slate-800">{m.label}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {m.transactionCount} payment{m.transactionCount !== 1 ? 's' : ''} · {fmtAmt(m.totalOut)} out
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      <button
+                        onClick={() => downloadCSV(m.year, m.month, m.label)}
+                        disabled={downloading === csvKey}
+                        className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-colors"
+                      >
+                        {downloading === csvKey
+                          ? <RefreshCw size={12} className="animate-spin" />
+                          : <Download size={12} />}
+                        CSV
+                      </button>
+                      <button
+                        onClick={() => openPDF(m.year, m.month)}
+                        className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-900 transition-colors"
+                      >
+                        <FileText size={12} />
+                        PDF
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 interface BusinessProfile {
   id: string;
@@ -76,6 +198,7 @@ function CopyField({ label, value }: { label: string; value: string }) {
 export default function ProfilePage() {
   const [profile, setProfile] = useState<BusinessProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [showStatements, setShowStatements] = useState(false);
 
   useEffect(() => {
     fetch('/api/business/auth/me')
@@ -190,6 +313,32 @@ export default function ProfilePage() {
         <div className="text-xs text-slate-400 pt-1">
           Account created {new Date(profile.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
         </div>
+      </div>
+
+      {/* Statements */}
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <button
+          className="w-full flex items-center gap-4 p-5 hover:bg-slate-50 transition-colors text-left"
+          onClick={() => setShowStatements((s) => !s)}
+        >
+          <div className="w-10 h-10 bg-amber-50 rounded-xl flex items-center justify-center flex-shrink-0">
+            <FileText size={18} className="text-amber-600" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold text-slate-800">Statements</p>
+            <p className="text-xs text-slate-500 mt-0.5">Download monthly CSV or PDF statements</p>
+          </div>
+          {showStatements
+            ? <ChevronDown size={16} className="text-slate-400 flex-shrink-0" />
+            : <ChevronRight size={16} className="text-slate-400 flex-shrink-0" />}
+        </button>
+        {showStatements && (
+          <div className="px-5 pb-5 border-t border-slate-100">
+            <div className="pt-4">
+              <StatementsPanel />
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Edit notice */}

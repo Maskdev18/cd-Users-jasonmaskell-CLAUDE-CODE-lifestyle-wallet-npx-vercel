@@ -5,13 +5,6 @@ import { getBusinessAccountById, savePaymentBatch, saveApproval, savePayee, getS
 import { notifyApprovalRequired } from '@/lib/business-notifications';
 import { BulkPayment, BulkPaymentBatch, ApprovalRequest, SavedPayee } from '@/types/business';
 
-function validateSortCode(sc: string) {
-  return /^\d{6}$/.test(sc.replace(/-/g, ''));
-}
-
-function validateIBAN(iban: string) {
-  return /^[A-Z]{2}\d{2}[A-Z0-9]{1,30}$/.test(iban.replace(/\s/g, '').toUpperCase());
-}
 
 export async function POST(req: NextRequest) {
   const session = await getBusinessSession();
@@ -42,7 +35,7 @@ export async function POST(req: NextRequest) {
   const errors: string[] = [];
 
   if (!recipientName?.trim()) errors.push('Recipient name is required');
-  if (!['faster_payments', 'sepa', 'wallet_transfer'].includes(paymentType)) errors.push('Invalid payment type');
+  if (paymentType !== 'wallet_transfer') errors.push('Business payments may only be sent to Lifestyle Money wallets');
   if (!['GBP', 'EUR'].includes(currency)) errors.push('Currency must be GBP or EUR');
 
   const amountNum = typeof amount === 'number' ? amount : parseInt(amount, 10);
@@ -52,13 +45,7 @@ export async function POST(req: NextRequest) {
   if (!reference?.trim()) errors.push('Reference is required');
   if (reference?.trim().length > 18) errors.push('Reference must not exceed 18 characters');
 
-  if (paymentType === 'faster_payments') {
-    if (!accountNumber?.trim()) errors.push('Account number is required');
-    const sc = sortCode?.replace(/-/g, '') || '';
-    if (!validateSortCode(sc)) errors.push('Sort code must be 6 digits');
-  } else if (paymentType === 'sepa') {
-    if (!iban?.trim() || !validateIBAN(iban)) errors.push('Valid IBAN is required');
-  } else if (paymentType === 'wallet_transfer') {
+  if (paymentType === 'wallet_transfer') {
     if (!walletId?.trim()) errors.push('Wallet ID is required');
   }
 

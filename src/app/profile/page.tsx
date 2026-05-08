@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
-type Section = 'main' | 'personalDetails' | 'settings' | 'privacy' | 'notifications' | 'legal' | 'closeAccount' | 'taxResidency' | 'switchAccount' | 'addAccount';
+type Section = 'main' | 'personalDetails' | 'settings' | 'privacy' | 'notifications' | 'legal' | 'closeAccount' | 'taxResidency' | 'switchAccount' | 'addAccount' | 'statements';
 
 // ─── Sub-components ────────────────────────────────────────────────────────────
 
@@ -705,6 +705,117 @@ function SwitchAccount({ onBack, current, onSwitch, onAddAccount }: {
   );
 }
 
+// ─── Statements Section ──────────────────────────────────────────────────────
+
+interface StatementMonth { year: number; month: number; label: string; transactionCount: number; totalIn: number; totalOut: number; currency: string; }
+
+function StatementsSection({ onBack }: { onBack: () => void }) {
+  const [years, setYears] = useState<{ year: number; months: StatementMonth[] }[]>([]);
+  const [openYear, setOpenYear] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch('/api/wallet/statements')
+      .then((r) => r.json())
+      .then((d) => {
+        setYears(d.years ?? []);
+        if (d.years?.length) setOpenYear(d.years[0].year);
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  function downloadCSV(year: number, month: number) {
+    const a = document.createElement('a');
+    a.href = `/api/wallet/statements/download?year=${year}&month=${month}&format=csv`;
+    a.download = `statement-${year}-${String(month).padStart(2, '0')}.csv`;
+    a.click();
+  }
+
+  function openPDF(year: number, month: number) {
+    window.open(`/statements/print?year=${year}&month=${month}`, '_blank');
+  }
+
+  function fmtAmt(n: number, currency: string) {
+    const sym = currency === 'EUR' ? '€' : '£';
+    return `${sym}${(n / 100).toFixed(2)}`;
+  }
+
+  return (
+    <div className="app-shell min-h-screen pb-10" style={{ background: '#FFFBF0' }}>
+      <BackHeader title="Statements" onBack={onBack} />
+      <div className="px-5 space-y-3 pt-2">
+        {loading ? (
+          <div className="flex justify-center py-12">
+            <div className="w-6 h-6 rounded-full border-2 border-amber-400 border-t-transparent animate-spin" />
+          </div>
+        ) : years.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-gray-100 p-8 text-center">
+            <p className="text-gray-400 text-sm">No statements available yet.</p>
+            <p className="text-gray-300 text-xs mt-1">Statements appear once you have completed transactions.</p>
+          </div>
+        ) : (
+          years.map(({ year, months }) => (
+            <div key={year} className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+              {/* Year header */}
+              <button
+                onClick={() => setOpenYear(openYear === year ? null : year)}
+                className="w-full flex items-center justify-between px-4 py-3.5 text-left">
+                <span className="text-sm font-bold text-gray-900">{year}</span>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none"
+                  style={{ transform: openYear === year ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>
+                  <path d="M4 6l4 4 4-4" stroke="#9CA3AF" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </button>
+
+              {/* Months */}
+              {openYear === year && months.map((m) => (
+                <div key={`${m.year}-${m.month}`}
+                  className="border-t border-gray-50 px-4 py-3.5">
+                  <div className="flex items-center justify-between mb-2">
+                    <div>
+                      <p className="text-sm font-semibold text-gray-900">{m.label}</p>
+                      <p className="text-xs text-gray-400 mt-0.5">
+                        {m.transactionCount} transaction{m.transactionCount !== 1 ? 's' : ''}
+                        {m.totalIn > 0 && <span className="text-green-600"> · +{fmtAmt(m.totalIn, m.currency)}</span>}
+                        {m.totalOut > 0 && <span className="text-gray-500"> · -{fmtAmt(m.totalOut, m.currency)}</span>}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => downloadCSV(m.year, m.month)}
+                      className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold border border-gray-200 text-gray-700 hover:bg-gray-50 active:bg-gray-100 transition-colors">
+                      <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+                        <path d="M6.5 1v7M4 6l2.5 2.5L9 6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
+                        <path d="M2 10h9" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
+                      </svg>
+                      CSV
+                    </button>
+                    <button
+                      onClick={() => openPDF(m.year, m.month)}
+                      className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold text-white transition-colors"
+                      style={{ background: '#1a1a2e' }}>
+                      <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+                        <rect x="2" y="1" width="9" height="11" rx="1.5" stroke="white" strokeWidth="1.4"/>
+                        <path d="M4 5h5M4 7.5h5M4 10h3" stroke="white" strokeWidth="1.2" strokeLinecap="round"/>
+                      </svg>
+                      PDF
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ))
+        )}
+
+        <p className="text-center text-xs text-gray-400 pt-2">
+          Statements show completed transactions only. For queries contact support@lifestyle.money
+        </p>
+      </div>
+    </div>
+  );
+}
+
 function SettingsSection({ onBack, onNavigate }: { onBack: () => void; onNavigate: (s: Section) => void }) {
   return (
     <div>
@@ -790,6 +901,7 @@ export default function ProfilePage() {
   // Sub-section rendering
   if (section === 'personalDetails') return <PersonalDetails onBack={() => setSection('main')} />;
   if (section === 'taxResidency')   return <TaxResidency onBack={() => setSection('main')} />;
+  if (section === 'statements')     return <StatementsSection onBack={() => setSection('main')} />;
   if (section === 'settings')       return <SettingsSection onBack={() => setSection('main')} onNavigate={setSection} />;
   if (section === 'privacy')        return <PrivacySecurity onBack={() => setSection('settings')} />;
   if (section === 'notifications')  return <NotificationsSection onBack={() => setSection('settings')} />;
@@ -923,6 +1035,16 @@ export default function ProfilePage() {
             label="Switch Account"
             sublabel={activeAccount === 'personal' ? 'Currently: Personal Account' : 'Currently: Business Account'}
             onClick={() => setSection('switchAccount')}
+          />
+        </div>
+
+        {/* Statements card */}
+        <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+          <SettingsRow
+            icon={<svg width="18" height="18" viewBox="0 0 18 18" fill="none"><rect x="3" y="2" width="12" height="14" rx="1.5" stroke="#6B7280" strokeWidth="1.5"/><path d="M6 6h6M6 9h6M6 12h4" stroke="#6B7280" strokeWidth="1.3" strokeLinecap="round"/></svg>}
+            label="Statements"
+            sublabel="Download monthly CSV or PDF statements"
+            onClick={() => setSection('statements')}
           />
         </div>
 

@@ -13,6 +13,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { jwtVerify } from 'jose';
 import { syncKycStatus } from '@/lib/hubspot';
 import { createIFClient, createBothAccounts } from '@/lib/integrated-finance';
+import { getWalletUserById, saveWalletUser } from '@/lib/db/file-adapter';
 
 const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET!);
 
@@ -35,6 +36,19 @@ export async function POST(req: NextRequest) {
       const token = req.cookies.get('wallet_session')?.value;
       if (!token) return NextResponse.json({ error: 'Unauthorised' }, { status: 401 });
       const { payload } = await jwtVerify(token, JWT_SECRET);
+
+      // Persist KYC result + verified DOB to wallet user record
+      const walletId = payload.walletId as string;
+      const walletUser = await getWalletUserById(walletId);
+      if (walletUser) {
+        await saveWalletUser({
+          ...walletUser,
+          kycStatus: verified ? 'verified' : 'failed',
+          ageVerified: verified,
+          ageVerifiedDate: verified ? new Date().toISOString() : undefined,
+          // dateOfBirth already set at kyc/submit; preserved here
+        });
+      }
 
       // Sync KYC result to HubSpot
       const hubspotContactId = '3851'; // Sandbox: replace with DB lookup

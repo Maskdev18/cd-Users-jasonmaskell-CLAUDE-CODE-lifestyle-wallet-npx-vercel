@@ -13,6 +13,7 @@ export async function GET() {
     signatories: account.signatories ?? [],
     minApprovalsRequired: account.minApprovalsRequired ?? 1,
     whitelistEnabled: account.whitelistEnabled ?? false,
+    ageVerification: account.ageVerification ?? { enabled: false, minimumAge: 18 },
     complianceTier: account.complianceTier ?? 'sme',
     companyNumber: account.companyNumber,
     taxCode: account.taxCode,
@@ -54,6 +55,17 @@ export async function PATCH(req: NextRequest) {
     account.whitelistEnabled = Boolean(body.whitelistEnabled);
   }
 
+  if ('ageVerification' in body) {
+    const av = body.ageVerification as { enabled?: boolean; minimumAge?: number };
+    const current = account.ageVerification ?? { enabled: false, minimumAge: 18 };
+    const enabled = 'enabled' in av ? Boolean(av.enabled) : current.enabled;
+    const minimumAge = 'minimumAge' in av ? Number(av.minimumAge) : current.minimumAge;
+    if (!Number.isInteger(minimumAge) || minimumAge < 18 || minimumAge > 25) {
+      return NextResponse.json({ error: 'minimumAge must be an integer between 18 and 25' }, { status: 400 });
+    }
+    account.ageVerification = { enabled, minimumAge };
+  }
+
   account.updatedAt = now;
   await saveBusinessAccount(account);
 
@@ -61,5 +73,6 @@ export async function PATCH(req: NextRequest) {
     signatories: account.signatories,
     minApprovalsRequired: account.minApprovalsRequired,
     whitelistEnabled: account.whitelistEnabled,
+    ageVerification: account.ageVerification ?? { enabled: false, minimumAge: 18 },
   });
 }

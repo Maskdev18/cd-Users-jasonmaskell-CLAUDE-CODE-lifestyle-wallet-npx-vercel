@@ -7,6 +7,7 @@ import {
   BusinessNotification,
   SavedPayee,
 } from '@/types/business';
+import type { WalletUser } from '@/types/wallet';
 import type { AffiliateProfile, AffiliateReferral, AffiliateCommission, BusinessAffiliateProfile, BusinessReferral, BusinessCommission } from '@/types/affiliate';
 import type { WhitelistedPayee } from '@/types/compliance';
 
@@ -31,6 +32,27 @@ async function readCol<T>(key: string): Promise<T[]> {
 
 async function writeCol<T>(key: string, data: T[]): Promise<void> {
   writeFile(`${key}.json`, data);
+}
+
+// ─── Wallet Users ─────────────────────────────────────────────────────────────
+
+export async function getWalletUsers(): Promise<WalletUser[]> {
+  return readCol<WalletUser>('wallet-users');
+}
+
+export async function getWalletUserById(id: string): Promise<WalletUser | undefined> {
+  return (await getWalletUsers()).find((u) => u.id === id);
+}
+
+export async function getWalletUserByEmail(email: string): Promise<WalletUser | undefined> {
+  return (await getWalletUsers()).find((u) => u.email === email.toLowerCase());
+}
+
+export async function saveWalletUser(user: WalletUser): Promise<void> {
+  const users = await getWalletUsers();
+  const idx = users.findIndex((u) => u.id === user.id);
+  if (idx >= 0) users[idx] = user; else users.push(user);
+  await writeCol('wallet-users', users);
 }
 
 // ─── Business Accounts ────────────────────────────────────────────────────────

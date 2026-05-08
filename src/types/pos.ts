@@ -7,6 +7,21 @@ export interface POSApiKey {
   createdAt: string;
   lastUsedAt: string | null;
   revokedAt: string | null;
+  /** Per-terminal age gate override. null = inherit from business account setting. */
+  minimumAge: number | null;
+}
+
+/** Record of every age gate check — logged for business audit purposes */
+export interface AgeGateAttempt {
+  id: string;
+  walletUserId: string;
+  businessId: string;
+  terminalId: string | null;
+  chargeId: string | null;
+  minimumAge: number;
+  outcome: 'passed' | 'failed_not_verified' | 'failed_too_young' | 'failed_dob_missing';
+  customerAge: number | null;
+  attemptedAt: string;
 }
 
 export interface POSCharge {

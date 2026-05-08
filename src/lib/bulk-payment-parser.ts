@@ -131,24 +131,20 @@ export function validateAndTransform(
     }
     batchCurrency = currency;
 
-    // Payment type
+    // Payment type — bulk upload is restricted to Lifestyle Money wallet transfers only
     const paymentType = data.payment_type.toLowerCase().trim() as BulkPayment['paymentType'];
-    if (!['faster_payments', 'sepa', 'wallet_transfer'].includes(paymentType)) {
-      errors.push({ row: rowNumber, field: 'payment_type', message: `Must be faster_payments, sepa, or wallet_transfer` });
+    if (paymentType === 'faster_payments' || paymentType === 'sepa') {
+      errors.push({ row: rowNumber, field: 'payment_type', message: `Bulk upload only supports wallet_transfer. Use single payment for bank transfers` });
+      continue;
+    }
+    if (paymentType !== 'wallet_transfer') {
+      errors.push({ row: rowNumber, field: 'payment_type', message: `payment_type must be wallet_transfer` });
       continue;
     }
 
-    // Payment-type specific fields
-    if (paymentType === 'faster_payments') {
-      if (!data.account_number) errors.push({ row: rowNumber, field: 'account_number', message: 'Required for faster_payments' });
-      if (!data.sort_code) errors.push({ row: rowNumber, field: 'sort_code', message: 'Required for faster_payments' });
-    } else if (paymentType === 'sepa') {
-      if (!data.iban) errors.push({ row: rowNumber, field: 'iban', message: 'Required for sepa' });
-      if (!data.bic) errors.push({ row: rowNumber, field: 'bic', message: 'Required for sepa' });
-    } else if (paymentType === 'wallet_transfer') {
-      if (!data.recipient_wallet_id && !data.recipient_email) {
-        errors.push({ row: rowNumber, field: 'recipient_wallet_id', message: 'Either recipient_wallet_id or recipient_email required' });
-      }
+    // Wallet transfer fields
+    if (!data.recipient_wallet_id && !data.recipient_email) {
+      errors.push({ row: rowNumber, field: 'recipient_wallet_id', message: 'Either recipient_wallet_id or recipient_email required' });
     }
 
     if (errors.some((e) => e.row === rowNumber)) continue;
@@ -232,19 +228,15 @@ export function generateCSVTemplate(): string {
     'currency',
     'reference',
     'payment_type',
-    'account_number',
-    'sort_code',
-    'iban',
-    'bic',
     'recipient_wallet_id',
     'recipient_email',
     'description',
   ];
 
   const examples = [
-    ['John Smith', '250.00', 'GBP', 'INV-001', 'faster_payments', '12345678', '20-00-00', '', '', '', '', 'Invoice Jan'],
-    ['Acme GmbH', '500.00', 'EUR', 'INV-002', 'sepa', '', '', 'DE89370400440532013000', 'COBADEFFXXX', '', '', 'Services'],
-    ['Jane Doe', '75.00', 'GBP', 'REF-003', 'wallet_transfer', '', '', '', '', '', 'jane@example.com', 'Refund'],
+    ['John Smith',  '250.00', 'GBP', 'INV-001', 'wallet_transfer', 'lm-abc12345', '',                  'Invoice Jan'],
+    ['Jane Doe',    '75.00',  'GBP', 'REF-002', 'wallet_transfer', '',            'jane@example.com',  'Refund'],
+    ['Acme Events', '500.00', 'EUR', 'EVT-003', 'wallet_transfer', 'lm-xyz98765', '',                  'Event payout'],
   ];
 
   return [headers.join(','), ...examples.map((r) => r.join(','))].join('\n');

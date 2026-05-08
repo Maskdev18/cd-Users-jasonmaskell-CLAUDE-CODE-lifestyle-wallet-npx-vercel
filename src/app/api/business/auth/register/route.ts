@@ -29,11 +29,19 @@ export async function POST(req: NextRequest) {
     } = body;
 
     // Basic validation
-    if (!businessName || !email || !password || !phone || !walletUserId || !address || !complianceTier) {
+    if (!businessName || !email || !password || !phone || !address || !complianceTier) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
     if (!['sole_trader', 'sme', 'corporate'].includes(complianceTier)) {
       return NextResponse.json({ error: 'Invalid compliance tier' }, { status: 400 });
+    }
+    // Sole traders must link an existing personal wallet
+    if (complianceTier === 'sole_trader' && !walletUserId) {
+      return NextResponse.json({ error: 'A personal wallet account is required to open a Sole Trader account' }, { status: 400 });
+    }
+    // SME and corporate accounts must supply a verifiable company number
+    if ((complianceTier === 'sme' || complianceTier === 'corporate') && !companyNumber) {
+      return NextResponse.json({ error: 'A company number is required for SME and corporate accounts' }, { status: 400 });
     }
     if (password.length < 8) {
       return NextResponse.json({ error: 'Password must be at least 8 characters' }, { status: 400 });

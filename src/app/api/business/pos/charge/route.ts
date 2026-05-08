@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes } from 'crypto';
 import { getBusinessSession } from '@/lib/business-auth';
 import { getBusinessAccountById } from '@/lib/business-db';
-import { savePOSCharge } from '@/lib/pos-db';
+import { savePOSCharge, getPOSApiKeyByHash } from '@/lib/pos-db';
+import { checkAgeGate } from '@/lib/age-gate';
 import type { POSCharge } from '@/types/pos';
 
 export async function POST(req: NextRequest) {
@@ -13,13 +14,39 @@ export async function POST(req: NextRequest) {
   if (!account) return NextResponse.json({ error: 'Account not found' }, { status: 404 });
 
   const body = await req.json();
-  const { customerWalletId, customerName, amount, currency, reference, note } = body;
+  const { customerWalletId, customerName, amount, currency, reference, note, terminalId } = body;
 
   if (!customerWalletId) return NextResponse.json({ error: 'customerWalletId required' }, { status: 400 });
   if (!amount || amount <= 0) return NextResponse.json({ error: 'Amount must be positive' }, { status: 400 });
   if (!['GBP', 'EUR'].includes(currency)) return NextResponse.json({ error: 'Currency must be GBP or EUR' }, { status: 400 });
   if (!account.ifAccountIds[currency as 'GBP' | 'EUR']) {
     return NextResponse.json({ error: `Business has no ${currency} account` }, { status: 400 });
+  }
+
+  // ── Age gate check ────────────────────────────────────────────────────────
+  // Determine effective minimum age: terminal override → account default → none
+  let effectiveMinimumAge: number | null = null;
+  if (terminalId) {
+    const terminal = await getPOSApiKeyByHash(terminalId).catch(() => undefined);
+    if (terminal && terminal.minimumAge !== null) {
+      effectiveMinimumAge = terminal.minimumAge;
+    }
+  }
+  if (effectiveMinimumAge === null && account.ageVerification?.enabled) {
+    effectiveMinimumAge = account.ageVerification.minimumAge;
+  }
+
+  if (effectiveMinimumAge !== null) {
+    const gate = await checkAgeGate(customerWalletId, effectiveMinimumAge, {
+      businessId: session.businessId,
+      terminalId: terminalId ?? undefined,
+    });
+    if (!gate.passed) {
+      return NextResponse.json({
+        error: gate.message,
+        ageGate: { outcome: gate.outcome, minimumAge: gate.minimumAge },
+      }, { status: 403 });
+    }
   }
 
   const now = new Date();

@@ -12,6 +12,7 @@ import { syncTransactionToHubSpot } from '@/lib/hubspot';
 import { calculatePointsEarned, applyEarnedPoints } from '@/lib/loyalty';
 import { recordCommissionIfReferred } from '@/lib/affiliate';
 import { recordBusinessCommissionFromPersonalWallet } from '@/lib/business-affiliate';
+import { payoutNameMatches, PAYOUT_NAME_MISMATCH_ERROR } from '@/lib/payout-name-check';
 import type { Currency } from '@/types/wallet';
 
 const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET!);
@@ -24,12 +25,13 @@ export async function POST(req: NextRequest) {
     const walletId = payload.walletId as string;
 
     const {
-      accountId,          // IF account ID (GBP or EUR)
-      amount,             // Minor units
+      accountId,             // IF account ID (GBP or EUR)
+      amount,                // Minor units
       currency,
       description,
       beneficiaryAccountId,
       beneficiaryBankAccountId,
+      beneficiaryName,       // Required when paying out to an external bank account
     } = await req.json();
 
     if (!accountId || !amount || !currency) {
@@ -38,6 +40,19 @@ export async function POST(req: NextRequest) {
 
     if (amount <= 0) {
       return NextResponse.json({ error: 'Amount must be greater than zero' }, { status: 400 });
+    }
+
+    // Bank payout name-match check (anti-trafficking policy)
+    if (beneficiaryBankAccountId) {
+      if (!beneficiaryName?.trim()) {
+        return NextResponse.json({ error: 'Beneficiary name is required for bank payouts' }, { status: 400 });
+      }
+      // TODO (production): replace mockAccountHolderName with KYC-verified full name
+      // fetched from the database using walletId.
+      const mockAccountHolderName = 'Account Holder'; // replaced by DB lookup at production
+      if (!payoutNameMatches(beneficiaryName, mockAccountHolderName)) {
+        return NextResponse.json({ error: PAYOUT_NAME_MISMATCH_ERROR }, { status: 403 });
+      }
     }
 
     const reference = `LM-${uuidv4().slice(0, 8).toUpperCase()}`;

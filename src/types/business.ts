@@ -45,6 +45,12 @@ export interface BusinessAccount {
   signatories: Array<{ walletUserId: string; name: string; addedAt: string }>;
   minApprovalsRequired: number; // 1 = single approval, 2+ = dual/multi approval
   whitelistEnabled: boolean;
+  /** Age verification gate — available to all compliance tiers */
+  ageVerification?: {
+    enabled: boolean;
+    /** Minimum customer age in years (18–25) */
+    minimumAge: number;
+  };
   createdAt: string;
   updatedAt: string;
 }
