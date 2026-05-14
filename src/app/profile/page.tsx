@@ -742,8 +742,10 @@ function StatementsSection({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="app-shell min-h-screen pb-10" style={{ background: '#FFFBF0' }}>
-      <BackHeader title="Statements" onBack={onBack} />
-      <div className="px-5 space-y-3 pt-2">
+      <div style={{ background: 'linear-gradient(135deg, #F5A623 0%, #E8950C 100%)' }}>
+        <BackHeader title="Statements" onBack={onBack} />
+      </div>
+      <div className="px-5 space-y-3 pt-4">
         {loading ? (
           <div className="flex justify-center py-12">
             <div className="w-6 h-6 rounded-full border-2 border-amber-400 border-t-transparent animate-spin" />
