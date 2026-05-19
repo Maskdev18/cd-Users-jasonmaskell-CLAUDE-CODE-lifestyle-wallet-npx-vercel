@@ -6,6 +6,7 @@ import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { QRCodeSVG } from 'qrcode.react';
 import type { WalletUser, Transaction, Currency } from '@/types/wallet';
+import type { SaltEdgeAccount } from '@/types/open-banking';
 
 // ─── Utility ──────────────────────────────────────────────────────────────────
 
@@ -1149,6 +1150,34 @@ export default function DashboardPage() {
       .catch(() => {});
   }, []);
 
+  // ── Open Banking ──────────────────────────────────────────────────────────────
+  const [obAccounts, setObAccounts] = useState<SaltEdgeAccount[]>([]);
+  const [obLoading, setObLoading]   = useState(false);
+  const [obConnecting, setObConnecting] = useState(false);
+
+  useEffect(() => {
+    if (accountType === 'business') return;
+    setObLoading(true);
+    fetch('/api/wallet/open-banking/accounts')
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => { if (d?.accounts) setObAccounts(d.accounts); })
+      .catch(() => {})
+      .finally(() => setObLoading(false));
+  }, [accountType]);
+
+  async function connectBank() {
+    setObConnecting(true);
+    try {
+      const res = await fetch('/api/wallet/open-banking/connect', { method: 'POST' });
+      const data = await res.json() as { connectUrl?: string; error?: string };
+      if (!res.ok || !data.connectUrl) throw new Error(data.error ?? 'Failed');
+      window.location.href = data.connectUrl;
+    } catch (err) {
+      toast.error('Could not start bank connection');
+      setObConnecting(false);
+    }
+  }
+
   function handleExchange(from: string, to: string, amount: number) {
     const rate = FX[from]?.[to] ?? 1;
     setBalances(prev => ({
@@ -1542,6 +1571,78 @@ export default function DashboardPage() {
               </div>
             </button>
           </div>
+
+          {/* ── Open Banking ── */}
+          {accountType === 'personal' && (
+            <div className="px-5 mb-6">
+              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                {/* Header */}
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center flex-shrink-0">
+                    <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
+                      <rect x="2" y="7" width="16" height="11" rx="2" stroke="#64748B" strokeWidth="1.5"/>
+                      <path d="M5 7V6a5 5 0 0110 0v1" stroke="#64748B" strokeWidth="1.5" strokeLinecap="round"/>
+                      <path d="M7 12h2m2 0h2" stroke="#64748B" strokeWidth="1.5" strokeLinecap="round"/>
+                    </svg>
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-gray-900">Open Banking</p>
+                    <p className="text-xs text-gray-400">View all your accounts in one place</p>
+                  </div>
+                </div>
+
+                {obLoading ? (
+                  /* Loading skeleton */
+                  <div className="space-y-2">
+                    {[1, 2].map((i) => (
+                      <div key={i} className="h-10 rounded-xl bg-slate-100 animate-pulse" />
+                    ))}
+                  </div>
+                ) : obAccounts.length === 0 ? (
+                  /* Empty state */
+                  <div className="text-center py-3">
+                    <p className="text-xs text-gray-400 mb-3">Connect your bank to see live balances here</p>
+                    <button
+                      onClick={connectBank}
+                      disabled={obConnecting}
+                      className="px-4 py-2 rounded-xl text-sm font-semibold text-white disabled:opacity-50"
+                      style={{ background: '#F5A623' }}
+                    >
+                      {obConnecting ? 'Connecting…' : 'Connect Bank'}
+                    </button>
+                  </div>
+                ) : (
+                  /* Account list */
+                  <div className="space-y-2">
+                    {obAccounts.map((acc) => (
+                      <div key={acc.id} className="flex items-center justify-between bg-slate-50 rounded-xl px-3 py-2.5">
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 rounded-full bg-white border border-slate-200 flex items-center justify-center text-[11px] font-bold text-slate-500">
+                            {acc.currency_code}
+                          </div>
+                          <div>
+                            <p className="text-xs font-semibold text-gray-800 leading-tight">{acc.name}</p>
+                            <p className="text-[10px] text-gray-400 capitalize">{acc.nature}</p>
+                          </div>
+                        </div>
+                        <p className="text-sm font-bold text-gray-900">
+                          {acc.currency_code === 'GBP' ? '£' : acc.currency_code === 'EUR' ? '€' : '$'}
+                          {acc.balance.toFixed(2)}
+                        </p>
+                      </div>
+                    ))}
+                    <button
+                      onClick={connectBank}
+                      disabled={obConnecting}
+                      className="w-full mt-1 py-2 rounded-xl text-xs font-semibold text-slate-600 border border-slate-200 hover:bg-slate-50 disabled:opacity-50"
+                    >
+                      {obConnecting ? 'Connecting…' : '+ Add another bank'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Refer & Earn banner */}
           <div className="px-5 mb-6">

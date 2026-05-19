@@ -1,5 +1,7 @@
 // ─── lifestyle.money Wallet — Core Types ─────────────────────────────────────
 
+import type { ConnectedBank } from './open-banking';
+
 export type Currency = 'GBP' | 'EUR' | 'USD';
 
 export type WalletStatus =
@@ -72,6 +74,10 @@ export interface WalletUser {
 
   // Meta
   walletAppVersion: string;
+
+  // Open Banking
+  saltEdgeCustomerId?: string;
+  connectedBanks?: ConnectedBank[];
 }
 
 // ─── Transaction ──────────────────────────────────────────────────────────────
