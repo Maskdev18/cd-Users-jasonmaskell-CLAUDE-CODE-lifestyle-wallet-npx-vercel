@@ -3,6 +3,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { saveNotification } from './business-db';
 import { getWalletUserById } from './db/file-adapter';
 import { sendBulkPaymentApprovalEmail, sendBulkPaymentCompletedEmail } from './email';
+import { sendBulkPaymentApprovalSMS } from './sms';
+import { pushApprovalRequired, pushApprovalCompleted } from './push';
 
 function fmt(amountMinor: number, currency: 'GBP' | 'EUR'): string {
   const symbol = currency === 'GBP' ? '£' : '€';
@@ -31,22 +33,20 @@ export async function notifyApprovalRequired(approval: ApprovalRequest): Promise
 
   await saveNotification(notification);
 
-  // Production integrations (add credentials to .env):
-  // ─── FCM Push Notification ───────────────────────────────────────────────────
-  // if (process.env.FCM_SERVER_KEY) {
-  //   await sendFCMNotification(businessAccount.notificationTokens, notification);
-  // }
-
-  // ─── Twilio SMS ──────────────────────────────────────────────────────────────
-  // if (process.env.TWILIO_ACCOUNT_SID) {
-  //   await sendSMS(approval.approvalPhoneNumber,
-  //     `lifestyle.money: ${notification.body} Open the app to approve or reject.`
-  //   );
-  // }
-
   console.log(`[notifications] Approval notification stored for wallet user ${approval.walletUserId}`);
 
-  // Send approval request email to wallet owner
+  // Send push notification for approval required
+  try {
+    await pushApprovalRequired(approval.walletUserId, {
+      businessName: approval.businessName,
+      totalAmount: fmt(approval.totalAmount, approval.currency),
+      currency: approval.currency,
+    });
+  } catch (pushErr) {
+    console.error('[notifications] pushApprovalRequired failed:', pushErr);
+  }
+
+  // Send approval request email + SMS to wallet owner
   try {
     const walletUser = await getWalletUserById(approval.walletUserId);
     if (walletUser?.email) {
@@ -60,8 +60,16 @@ export async function notifyApprovalRequired(approval: ApprovalRequest): Promise
         approvalUrl: `${appUrl}/approvals`,
       });
     }
+    if (walletUser?.phone) {
+      await sendBulkPaymentApprovalSMS(walletUser.phone, {
+        businessName: approval.businessName,
+        totalAmount: fmt(approval.totalAmount, approval.currency),
+        currency: approval.currency,
+        recipientCount: approval.totalPayments,
+      });
+    }
   } catch (emailErr) {
-    console.error('[notifications] sendBulkPaymentApprovalEmail failed:', emailErr);
+    console.error('[notifications] sendBulkPaymentApprovalEmail/SMS failed:', emailErr);
   }
 }
 
@@ -112,6 +120,16 @@ export async function notifyPaymentResult(
   };
 
   await saveNotification(notification);
+
+  // Send push notification for payment result
+  try {
+    await pushApprovalCompleted(walletUserId, {
+      approved: status === 'completed',
+      businessName,
+    });
+  } catch (pushErr) {
+    console.error('[notifications] pushApprovalCompleted failed:', pushErr);
+  }
 
   // Send completion email to wallet owner for completed batches
   if (status === 'completed') {

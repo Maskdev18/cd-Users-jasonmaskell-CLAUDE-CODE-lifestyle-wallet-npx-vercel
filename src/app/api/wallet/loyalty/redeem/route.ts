@@ -25,6 +25,7 @@ import {
 import { fetchLiveFX } from '@/lib/fx';
 import { getWalletUserById, saveWalletUser } from '@/lib/db/file-adapter';
 import { sendPointsRedemptionEmail } from '@/lib/email';
+import { pushPointsEarned } from '@/lib/push';
 
 const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET!);
 
@@ -116,6 +117,17 @@ export async function POST(req: NextRequest) {
       } catch (emailErr) {
         console.error('[loyalty/redeem] sendPointsRedemptionEmail failed:', emailErr);
       }
+    }
+
+    // Send push notification for points redemption
+    try {
+      const sym = CURRENCY_SYM[currency] ?? currency;
+      await pushPointsEarned(walletId, {
+        points: result.pointsRedeemed,
+        description: `Redeemed for ${sym}${result.currencyValue.toFixed(2)} ${currency}`,
+      });
+    } catch (pushErr) {
+      console.error('[loyalty/redeem] pushPointsEarned failed:', pushErr);
     }
 
     return NextResponse.json({

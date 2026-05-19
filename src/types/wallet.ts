@@ -67,6 +67,9 @@ export interface WalletUser {
   marketingOptIn: boolean;
   marketingOptInDate?: string;
 
+  // Push notifications
+  fcmToken?: string;
+
   // Meta
   walletAppVersion: string;
 }

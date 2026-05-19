@@ -15,6 +15,7 @@ import { recordBusinessCommissionFromPersonalWallet } from '@/lib/business-affil
 import { payoutNameMatches, PAYOUT_NAME_MISMATCH_ERROR } from '@/lib/payout-name-check';
 import { checkAML } from '@/lib/aml';
 import { getWalletUserById } from '@/lib/db/file-adapter';
+import { pushTransactionAlert } from '@/lib/push';
 import type { Transaction as AMLTransaction } from '@/lib/aml';
 import type { Currency } from '@/types/wallet';
 
@@ -143,6 +144,43 @@ export async function POST(req: NextRequest) {
       newPoints,
       newTier
     );
+
+    // Push transaction alerts (fire-and-forget)
+    const amountFormatted = (amount / 100).toFixed(2);
+    pushTransactionAlert(walletId, {
+      type: 'debit',
+      amount: amountFormatted,
+      currency,
+      description: description || 'lifestyle.money payment',
+    }).catch((err) => console.warn('[push/transfer] sender alert failed:', err));
+
+    // Recipient push: if beneficiaryAccountId resolves to a known wallet user,
+    // send a credit alert. We attempt to find the recipient by their IF account ID.
+    if (beneficiaryAccountId) {
+      (async () => {
+        try {
+          const { getWalletUsers } = await import('@/lib/db/file-adapter');
+          const allUsers = await getWalletUsers();
+          const recipient = allUsers.find(
+            (u) =>
+              (u as unknown as { gbpAccountId?: string; eurAccountId?: string })
+                .gbpAccountId === beneficiaryAccountId ||
+              (u as unknown as { gbpAccountId?: string; eurAccountId?: string })
+                .eurAccountId === beneficiaryAccountId
+          );
+          if (recipient) {
+            await pushTransactionAlert(recipient.id, {
+              type: 'credit',
+              amount: amountFormatted,
+              currency,
+              description: description || 'lifestyle.money payment',
+            });
+          }
+        } catch (err) {
+          console.warn('[push/transfer] recipient alert failed:', err);
+        }
+      })();
+    }
 
     // Fire-and-forget: credit personal affiliate who referred this user (if any)
     recordCommissionIfReferred({
