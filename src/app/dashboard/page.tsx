@@ -1047,13 +1047,70 @@ export default function DashboardPage() {
   const [showTickets, setShowTickets] = useState(false);
   const [walletTickets, setWalletTickets] = useState<WalletTicket[]>(MOCK_TICKETS);
 
-  const LOYALTY_POINTS = 8094;
-  const loyaltyGBP = LOYALTY_POINTS * 0.005; // 0.5p each
-  const loyaltyCash = fmt(
+  // ── Loyalty ──────────────────────────────────────────────────────────────────
+  const [loyaltyPoints, setLoyaltyPoints]   = useState(8094);
+  const MIN_REDEEM = 200;   // 200 pts minimum = £1.00 gross
+  const FEE_RATE   = 0.05;  // 5% platform fee on redemptions
+
+  const loyaltyGBP   = loyaltyPoints * 0.005; // 100 pts = £0.50
+  const loyaltyCash  = fmt(
     totalCurrency === 'GBP' ? loyaltyGBP
     : totalCurrency === 'EUR' ? loyaltyGBP * FX.GBP.EUR
     : loyaltyGBP * FX.GBP.USD
   );
+
+  // Redemption flow
+  const [loyaltyView, setLoyaltyView]         = useState<'card' | 'redeem' | 'confirm' | 'done'>('card');
+  const [redeemInput, setRedeemInput]         = useState('');
+  const [redeemCurrency, setRedeemCurrency]   = useState<'GBP' | 'EUR' | 'USD'>('GBP');
+  const [redeemLoading, setRedeemLoading]     = useState(false);
+  const [redeemResult, setRedeemResult]       = useState<{
+    pointsRedeemed: number; feePoints: number; netPoints: number;
+    currencyValue: number; currency: string;
+  } | null>(null);
+  const [redeemError, setRedeemError]         = useState('');
+
+  const redeemPts      = parseInt(redeemInput || '0', 10);
+  const redeemFee      = Math.ceil(redeemPts * FEE_RATE);
+  const redeemNet      = redeemPts - redeemFee;
+  const redeemFxRate   = redeemCurrency === 'GBP' ? 1 : redeemCurrency === 'EUR' ? FX.GBP.EUR : FX.GBP.USD;
+  const redeemValue    = redeemNet * 0.005 * redeemFxRate;
+  const redeemValid    = !isNaN(redeemPts) && redeemPts >= MIN_REDEEM && redeemPts <= loyaltyPoints;
+
+  function openLoyalty() {
+    setLoyaltyView('card');
+    setRedeemInput('');
+    setRedeemError('');
+    setRedeemResult(null);
+    setShowLoyalty(true);
+  }
+
+  async function submitRedeem() {
+    setRedeemLoading(true);
+    setRedeemError('');
+    try {
+      const res  = await fetch('/api/wallet/loyalty/redeem', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ pointsToRedeem: redeemPts, currency: redeemCurrency }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setRedeemError(data.error ?? 'Redemption failed'); return; }
+      setRedeemResult(data.redemption);
+      setLoyaltyPoints(data.redemption.newPointsBalance);
+      // Update local wallet balance display
+      const creditMajor = data.redemption.currencyValue as number;
+      setBalances(prev => ({
+        ...prev,
+        [redeemCurrency]: parseFloat((prev[redeemCurrency as keyof Balances] + creditMajor).toFixed(2)),
+      }));
+      setLoyaltyView('done');
+    } catch {
+      setRedeemError('Something went wrong. Please try again.');
+    } finally {
+      setRedeemLoading(false);
+    }
+  }
 
   useEffect(() => {
     if (accountType === 'business') {
@@ -1434,7 +1491,7 @@ export default function DashboardPage() {
             <button
               className="w-full rounded-2xl p-4 flex items-center justify-between"
               style={{ background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)' }}
-              onClick={() => setShowLoyalty(true)}
+              onClick={() => openLoyalty()}
             >
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: 'rgba(245,166,35,0.2)' }}>
@@ -1442,7 +1499,7 @@ export default function DashboardPage() {
                 </div>
                 <div className="text-left">
                   <p className="font-bold text-white text-sm">Loyalty Card</p>
-                  <p className="text-xs" style={{ color: 'rgba(255,255,255,0.6)' }}>{LOYALTY_POINTS.toLocaleString()} pts • Tap to view</p>
+                  <p className="text-xs" style={{ color: 'rgba(255,255,255,0.6)' }}>{loyaltyPoints.toLocaleString()} pts • Tap to view</p>
                 </div>
               </div>
               <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
@@ -1513,49 +1570,208 @@ export default function DashboardPage() {
 
           {/* Loyalty modal */}
           {showLoyalty && (
-            <div className="fixed inset-0 z-50 flex items-end justify-center" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={() => setShowLoyalty(false)}>
+            <div className="fixed inset-0 z-50 flex items-end justify-center" style={{ background: 'rgba(0,0,0,0.5)' }}
+              onClick={() => { setShowLoyalty(false); setLoyaltyView('card'); }}>
               <div className="w-full max-w-sm rounded-t-3xl pb-8 pt-6 px-6" style={{ background: '#fff' }} onClick={e => e.stopPropagation()}>
-                {/* Handle */}
-                <div className="w-10 h-1 rounded-full bg-gray-200 mx-auto mb-6" />
+                <div className="w-10 h-1 rounded-full bg-gray-200 mx-auto mb-5" />
 
-                {/* Card visual */}
-                <div className="rounded-2xl p-5 mb-6" style={{ background: 'linear-gradient(135deg, #1a1a2e 0%, #0f3460 100%)' }}>
-                  <div className="flex items-center justify-between mb-6">
-                    <div>
-                      <p className="text-xs font-medium" style={{ color: 'rgba(255,255,255,0.6)' }}>LIFESTYLE WALLET</p>
-                      <p className="text-white font-bold text-lg">Loyalty Card</p>
+                {/* ── CARD VIEW ── */}
+                {loyaltyView === 'card' && (
+                  <>
+                    {/* Card visual */}
+                    <div className="rounded-2xl p-5 mb-5" style={{ background: 'linear-gradient(135deg, #1a1a2e 0%, #0f3460 100%)' }}>
+                      <div className="flex items-center justify-between mb-5">
+                        <div>
+                          <p className="text-xs font-medium" style={{ color: 'rgba(255,255,255,0.6)' }}>LIFESTYLE WALLET</p>
+                          <p className="text-white font-bold text-lg">Loyalty Card</p>
+                        </div>
+                        <span className="text-3xl">⭐</span>
+                      </div>
+                      <div className="flex items-end justify-between">
+                        <div>
+                          <p className="text-xs mb-1" style={{ color: 'rgba(255,255,255,0.5)' }}>Points Balance</p>
+                          <p className="text-white text-3xl font-bold">{loyaltyPoints.toLocaleString()}</p>
+                          <p className="text-xs mt-0.5" style={{ color: 'rgba(255,255,255,0.5)' }}>points</p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-xs mb-1" style={{ color: 'rgba(255,255,255,0.5)' }}>Cash Value</p>
+                          <p className="text-2xl font-bold" style={{ color: '#F5A623' }}>{sym(totalCurrency)}{loyaltyCash}</p>
+                          <p className="text-xs mt-0.5" style={{ color: 'rgba(255,255,255,0.5)' }}>{totalCurrency}</p>
+                        </div>
+                      </div>
                     </div>
-                    <span className="text-3xl">⭐</span>
-                  </div>
-                  <div className="flex items-end justify-between">
-                    <div>
-                      <p className="text-xs mb-1" style={{ color: 'rgba(255,255,255,0.5)' }}>Points Balance</p>
-                      <p className="text-white text-3xl font-bold">{LOYALTY_POINTS.toLocaleString()}</p>
-                      <p className="text-xs mt-0.5" style={{ color: 'rgba(255,255,255,0.5)' }}>points</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-xs mb-1" style={{ color: 'rgba(255,255,255,0.5)' }}>Cash Value</p>
-                      <p className="text-2xl font-bold" style={{ color: '#F5A623' }}>{sym(totalCurrency)}{loyaltyCash}</p>
-                      <p className="text-xs mt-0.5" style={{ color: 'rgba(255,255,255,0.5)' }}>{totalCurrency}</p>
-                    </div>
-                  </div>
-                </div>
 
-                {/* Info row */}
-                <div className="rounded-2xl bg-orange-50 p-4 mb-4 flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center flex-shrink-0">
-                    <span className="text-sm">💡</span>
-                  </div>
-                  <p className="text-xs text-gray-600 leading-relaxed">Each point is worth <span className="font-semibold text-gray-900">0.5p</span>. Your {LOYALTY_POINTS.toLocaleString()} points are worth <span className="font-semibold text-gray-900">{sym(totalCurrency)}{loyaltyCash}</span> in cash.</p>
-                </div>
+                    {/* Rate info */}
+                    <div className="rounded-xl bg-amber-50 border border-amber-100 p-3 mb-4 flex items-start gap-3">
+                      <span className="text-sm mt-0.5">💡</span>
+                      <p className="text-xs text-gray-600 leading-relaxed">
+                        <span className="font-semibold text-gray-900">100 points = £0.50.</span> Your {loyaltyPoints.toLocaleString()} points are worth <span className="font-semibold text-gray-900">{sym(totalCurrency)}{loyaltyCash}</span>. Min. redemption 200 pts. A 5% platform fee applies.
+                      </p>
+                    </div>
 
-                <button
-                  className="w-full py-3.5 rounded-2xl font-semibold text-white text-sm"
-                  style={{ background: '#F5A623' }}
-                  onClick={() => setShowLoyalty(false)}
-                >
-                  Close
-                </button>
+                    <div className="flex gap-2">
+                      <button className="flex-1 py-3 rounded-2xl border border-gray-200 text-gray-600 font-semibold text-sm"
+                        onClick={() => { setShowLoyalty(false); setLoyaltyView('card'); }}>
+                        Close
+                      </button>
+                      <button className="flex-1 py-3 rounded-2xl font-semibold text-white text-sm"
+                        style={{ background: '#F5A623' }}
+                        onClick={() => { setRedeemCurrency(totalCurrency as 'GBP'|'EUR'|'USD'); setLoyaltyView('redeem'); }}>
+                        Spend Points
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                {/* ── REDEEM VIEW ── */}
+                {loyaltyView === 'redeem' && (
+                  <>
+                    <div className="flex items-center gap-2 mb-4">
+                      <button onClick={() => setLoyaltyView('card')} className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center">
+                        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M9 2L4 7l5 5" stroke="#374151" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                      </button>
+                      <p className="font-bold text-gray-900 text-base">Spend Points</p>
+                    </div>
+
+                    {/* Balance pill */}
+                    <div className="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-2.5 mb-4">
+                      <span className="text-xs text-gray-500">Available</span>
+                      <span className="text-sm font-bold text-gray-900">{loyaltyPoints.toLocaleString()} pts</span>
+                    </div>
+
+                    {/* Currency selector */}
+                    <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1.5">Redeem into</p>
+                    <div className="flex gap-2 mb-4">
+                      {(['GBP','EUR','USD'] as const).map(c => (
+                        <button key={c} onClick={() => setRedeemCurrency(c)}
+                          className={`flex-1 py-2 rounded-xl text-xs font-semibold border transition-colors ${redeemCurrency === c ? 'text-white border-transparent' : 'text-gray-500 border-gray-200 bg-white'}`}
+                          style={redeemCurrency === c ? { background: '#1a1a2e' } : {}}>
+                          {sym(c)} {c}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Points input */}
+                    <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1.5">Points to spend</p>
+                    <div className="flex items-center gap-2 mb-1">
+                      <input
+                        type="number" min={MIN_REDEEM} max={loyaltyPoints} step={MIN_REDEEM}
+                        value={redeemInput}
+                        onChange={e => setRedeemInput(e.target.value.replace(/\D/g,''))}
+                        placeholder={`Min ${MIN_REDEEM}`}
+                        className="flex-1 border border-gray-200 rounded-xl px-4 py-3 text-sm font-semibold text-gray-900 outline-none focus:border-amber-400"
+                      />
+                      <button onClick={() => setRedeemInput(String(loyaltyPoints))}
+                        className="px-3 py-3 rounded-xl text-xs font-bold border border-gray-200 text-gray-600 hover:bg-gray-50">
+                        Max
+                      </button>
+                    </div>
+                    <p className="text-xs text-gray-400 mb-4">Min {MIN_REDEEM} pts · multiples of any amount</p>
+
+                    {/* Live breakdown */}
+                    {redeemPts >= MIN_REDEEM && (
+                      <div className="rounded-xl bg-slate-50 border border-slate-100 p-3 mb-4 space-y-1.5 text-xs">
+                        <div className="flex justify-between text-gray-500">
+                          <span>Points to redeem</span><span className="font-medium text-gray-900">{redeemPts.toLocaleString()} pts</span>
+                        </div>
+                        <div className="flex justify-between text-gray-500">
+                          <span>Platform fee (5%)</span><span className="font-medium text-red-500">−{redeemFee} pts</span>
+                        </div>
+                        <div className="border-t border-slate-200 pt-1.5 flex justify-between font-semibold">
+                          <span className="text-gray-700">You receive</span>
+                          <span style={{ color: '#F5A623' }}>{sym(redeemCurrency)}{redeemValue.toFixed(2)}</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {redeemError && <p className="text-xs text-red-500 mb-3">{redeemError}</p>}
+
+                    <button
+                      disabled={!redeemValid}
+                      onClick={() => setLoyaltyView('confirm')}
+                      className="w-full py-3.5 rounded-2xl font-semibold text-white text-sm disabled:opacity-40 transition-opacity"
+                      style={{ background: '#F5A623' }}>
+                      Review Redemption
+                    </button>
+                  </>
+                )}
+
+                {/* ── CONFIRM VIEW ── */}
+                {loyaltyView === 'confirm' && (
+                  <>
+                    <p className="font-bold text-gray-900 text-base mb-4">Confirm Redemption</p>
+
+                    <div className="rounded-2xl p-4 mb-4 space-y-3" style={{ background: 'linear-gradient(135deg, #1a1a2e 0%, #0f3460 100%)' }}>
+                      <div className="flex justify-between text-xs" style={{ color: 'rgba(255,255,255,0.6)' }}>
+                        <span>Spending</span><span className="text-white font-bold">{redeemPts.toLocaleString()} points</span>
+                      </div>
+                      <div className="flex justify-between text-xs" style={{ color: 'rgba(255,255,255,0.6)' }}>
+                        <span>Platform fee (5%)</span><span style={{ color: '#f87171' }}>−{redeemFee} pts</span>
+                      </div>
+                      <div className="border-t pt-3 flex justify-between" style={{ borderColor: 'rgba(255,255,255,0.1)' }}>
+                        <span className="text-xs font-medium" style={{ color: 'rgba(255,255,255,0.7)' }}>Wallet credit</span>
+                        <span className="text-xl font-bold" style={{ color: '#F5A623' }}>{sym(redeemCurrency)}{redeemValue.toFixed(2)}</span>
+                      </div>
+                    </div>
+
+                    <p className="text-xs text-gray-400 text-center mb-5 leading-relaxed">
+                      {redeemPts.toLocaleString()} pts redeemed · {redeemFee} pts fee · {sym(redeemCurrency)}{redeemValue.toFixed(2)} added to your {redeemCurrency} balance
+                    </p>
+
+                    {redeemError && <p className="text-xs text-red-500 mb-3 text-center">{redeemError}</p>}
+
+                    <div className="flex gap-2">
+                      <button className="flex-1 py-3 rounded-2xl border border-gray-200 text-gray-600 font-semibold text-sm"
+                        onClick={() => setLoyaltyView('redeem')}>
+                        Back
+                      </button>
+                      <button
+                        disabled={redeemLoading}
+                        onClick={submitRedeem}
+                        className="flex-1 py-3 rounded-2xl font-semibold text-white text-sm disabled:opacity-60"
+                        style={{ background: '#F5A623' }}>
+                        {redeemLoading ? 'Processing…' : 'Confirm'}
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                {/* ── DONE VIEW ── */}
+                {loyaltyView === 'done' && redeemResult && (
+                  <>
+                    <div className="text-center mb-6">
+                      <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-3" style={{ background: 'rgba(245,166,35,0.12)' }}>
+                        <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+                          <circle cx="16" cy="16" r="13" stroke="#F5A623" strokeWidth="2"/>
+                          <path d="M10 16l4 4 8-8" stroke="#F5A623" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                        </svg>
+                      </div>
+                      <p className="font-bold text-gray-900 text-lg">Points Redeemed!</p>
+                      <p className="text-3xl font-bold mt-1" style={{ color: '#F5A623' }}>
+                        {sym(redeemResult.currency)}{redeemResult.currencyValue.toFixed(2)}
+                      </p>
+                      <p className="text-xs text-gray-400 mt-1">added to your {redeemResult.currency} wallet</p>
+                    </div>
+
+                    <div className="rounded-xl bg-gray-50 p-3 mb-5 space-y-1.5 text-xs">
+                      <div className="flex justify-between text-gray-500">
+                        <span>Points redeemed</span><span className="font-medium text-gray-900">{redeemResult.pointsRedeemed.toLocaleString()}</span>
+                      </div>
+                      <div className="flex justify-between text-gray-500">
+                        <span>Platform fee</span><span className="font-medium text-gray-500">−{redeemResult.feePoints} pts</span>
+                      </div>
+                      <div className="flex justify-between text-gray-500">
+                        <span>Remaining balance</span><span className="font-medium text-gray-900">{loyaltyPoints.toLocaleString()} pts</span>
+                      </div>
+                    </div>
+
+                    <button className="w-full py-3.5 rounded-2xl font-semibold text-white text-sm"
+                      style={{ background: '#F5A623' }}
+                      onClick={() => { setShowLoyalty(false); setLoyaltyView('card'); }}>
+                      Done
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           )}
