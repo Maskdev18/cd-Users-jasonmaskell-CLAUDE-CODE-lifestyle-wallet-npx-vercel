@@ -13,6 +13,9 @@ import { calculatePointsEarned, applyEarnedPoints } from '@/lib/loyalty';
 import { recordCommissionIfReferred } from '@/lib/affiliate';
 import { recordBusinessCommissionFromPersonalWallet } from '@/lib/business-affiliate';
 import { payoutNameMatches, PAYOUT_NAME_MISMATCH_ERROR } from '@/lib/payout-name-check';
+import { checkAML } from '@/lib/aml';
+import { getWalletUserById } from '@/lib/db/file-adapter';
+import type { Transaction as AMLTransaction } from '@/lib/aml';
 import type { Currency } from '@/types/wallet';
 
 const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET!);
@@ -54,6 +57,40 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: PAYOUT_NAME_MISMATCH_ERROR }, { status: 403 });
       }
     }
+
+    // ── AML check ────────────────────────────────────────────────────────────
+    const dbUser = await getWalletUserById(walletId);
+    const recentTransactions: AMLTransaction[] =
+      (dbUser as unknown as { transactions?: AMLTransaction[] })?.transactions ?? [];
+
+    const amlResult = checkAML({
+      userId: walletId,
+      amount,
+      currency,
+      transactionType: 'payment',
+      recentTransactions,
+      accountCreatedAt: dbUser?.walletCreatedDate ?? new Date().toISOString(),
+      lastTransactionAt: dbUser?.lastTransactionDate ?? null,
+    });
+
+    if (amlResult.recommendation === 'BLOCK') {
+      console.warn('[wallet/transfer] AML BLOCK', { walletId, amount, currency, rules: amlResult.triggeredRules });
+      return NextResponse.json(
+        { error: 'Transaction blocked by compliance rules', aml: amlResult },
+        { status: 403 }
+      );
+    }
+
+    if (amlResult.recommendation === 'REVIEW') {
+      // TODO (production): push to compliance review queue before allowing through
+      console.warn('[wallet/transfer] AML REVIEW — flagged but allowed in sandbox', {
+        walletId,
+        amount,
+        currency,
+        rules: amlResult.triggeredRules,
+      });
+    }
+    // ─────────────────────────────────────────────────────────────────────────
 
     const reference = `LM-${uuidv4().slice(0, 8).toUpperCase()}`;
 

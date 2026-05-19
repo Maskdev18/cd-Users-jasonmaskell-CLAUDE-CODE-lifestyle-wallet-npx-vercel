@@ -6,6 +6,7 @@ import { signBusinessToken, buildSessionCookie } from '@/lib/business-auth';
 import { BusinessAccount } from '@/types/business';
 import { createBusinessAffiliateProfile, recordBusinessReferral, isBusinessReferralCode } from '@/lib/business-affiliate';
 import { getPendingBizReferralByWallet } from '@/lib/business-affiliate-db';
+import { verifyCompanyNumber } from '@/lib/companies-house';
 
 export async function POST(req: NextRequest) {
   try {
@@ -50,6 +51,15 @@ export async function POST(req: NextRequest) {
     const existing = await getBusinessAccountByEmail(email);
     if (existing) {
       return NextResponse.json({ error: 'An account with this email already exists' }, { status: 409 });
+    }
+
+    // Companies House verification for SME and corporate accounts (sole traders are exempt)
+    if ((complianceTier === 'sme' || complianceTier === 'corporate') && companyNumber) {
+      const chResult = await verifyCompanyNumber(companyNumber);
+      if (!chResult.valid) {
+        return NextResponse.json({ error: chResult.error ?? 'Invalid company number' }, { status: 400 });
+      }
+      // Optionally enrich: verifiedCompanyName = chResult.company?.company_name
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
