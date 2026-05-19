@@ -22,7 +22,9 @@ import {
   REDEMPTION_FEE_RATE,
   CURRENCY_SYM,
 } from '@/lib/loyalty';
+import { fetchLiveFX } from '@/lib/fx';
 import { getWalletUserById, saveWalletUser } from '@/lib/db/file-adapter';
+import { sendPointsRedemptionEmail } from '@/lib/email';
 
 const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET!);
 
@@ -45,6 +47,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: `currency must be one of ${supportedCurrencies.join(', ')}` }, { status: 400 });
     }
 
+    // Fetch live FX rates (falls back to static if no API key)
+    const liveRates = await fetchLiveFX();
+
     // Load user (with sandbox fallback)
     const dbUser = await getWalletUserById(walletId);
     const currentPoints         = dbUser?.loyaltyPoints         ?? 3500;
@@ -53,7 +58,7 @@ export async function POST(req: NextRequest) {
     const currentEurBalance     = dbUser?.eurBalance            ?? 8500;
 
     // Validate & calculate redemption
-    const result = redeemPoints(currentPoints, pointsToRedeem, currency);
+    const result = redeemPoints(currentPoints, pointsToRedeem, currency, liveRates);
 
     if (!result.success) {
       return NextResponse.json({ error: result.error }, { status: 400 });
@@ -97,6 +102,21 @@ export async function POST(req: NextRequest) {
     };
 
     // TODO (production): persist transaction to DB and sync to HubSpot
+
+    // Send redemption confirmation email
+    if (dbUser?.email) {
+      try {
+        await sendPointsRedemptionEmail(dbUser.email, {
+          firstName: dbUser.firstName ?? 'there',
+          pointsRedeemed: result.pointsRedeemed,
+          creditAmount: result.currencyValue.toFixed(2),
+          currency,
+          newPointsBalance: result.newPoints,
+        });
+      } catch (emailErr) {
+        console.error('[loyalty/redeem] sendPointsRedemptionEmail failed:', emailErr);
+      }
+    }
 
     return NextResponse.json({
       success: true,

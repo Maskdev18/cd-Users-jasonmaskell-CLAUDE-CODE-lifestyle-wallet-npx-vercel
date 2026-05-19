@@ -45,13 +45,19 @@ export function gbpToPoints(gbp: number): number {
 }
 
 /**
- * Convert points value to any supported currency using built-in FX.
+ * Convert points value to any supported currency.
+ * Accepts an optional live rates table (from fetchLiveFX); falls back to LOYALTY_FX.
  * Returns the major-unit value (e.g. 1.05 for £1.05).
  */
-export function pointsToCurrency(points: number, currency: string): number {
+export function pointsToCurrency(
+  points: number,
+  currency: string,
+  rates?: Record<string, Record<string, number>>,
+): number {
   const gbp = pointsToGbp(points);
   if (currency === 'GBP') return gbp;
-  const rate = LOYALTY_FX.GBP[currency];
+  const fxTable = rates ?? LOYALTY_FX;
+  const rate = fxTable.GBP?.[currency];
   return rate ? gbp * rate : gbp;
 }
 
@@ -194,6 +200,7 @@ export function redeemPoints(
   currentPoints: number,
   pointsToRedeem: number,
   currency = 'GBP',
+  rates?: Record<string, Record<string, number>>,
 ): RedemptionResult {
   const fail = (error: string): RedemptionResult => ({
     success: false, error,
@@ -217,7 +224,7 @@ export function redeemPoints(
   const feePoints  = Math.ceil(pointsToRedeem * REDEMPTION_FEE_RATE);
   const netPoints  = pointsToRedeem - feePoints;
   const gbpValue   = pointsToGbp(netPoints);
-  const currencyValue = pointsToCurrency(netPoints, currency);
+  const currencyValue = pointsToCurrency(netPoints, currency, rates);
 
   return {
     success: true,

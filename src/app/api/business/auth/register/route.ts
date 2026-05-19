@@ -7,6 +7,7 @@ import { BusinessAccount } from '@/types/business';
 import { createBusinessAffiliateProfile, recordBusinessReferral, isBusinessReferralCode } from '@/lib/business-affiliate';
 import { getPendingBizReferralByWallet } from '@/lib/business-affiliate-db';
 import { verifyCompanyNumber } from '@/lib/companies-house';
+import { sendBusinessWelcomeEmail } from '@/lib/email';
 
 export async function POST(req: NextRequest) {
   try {
@@ -108,6 +109,13 @@ export async function POST(req: NextRequest) {
         referredBusinessName: account.businessName,
         referredEmail: account.email,
       });
+    }
+
+    // Send business welcome email
+    try {
+      await sendBusinessWelcomeEmail(account.email, account.businessName);
+    } catch (emailErr) {
+      console.error('[business/register] sendBusinessWelcomeEmail failed:', emailErr);
     }
 
     const token = await signBusinessToken({

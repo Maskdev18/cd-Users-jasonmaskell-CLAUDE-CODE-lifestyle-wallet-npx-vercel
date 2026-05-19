@@ -14,6 +14,7 @@ import { jwtVerify } from 'jose';
 import { syncKycStatus } from '@/lib/hubspot';
 import { createIFClient, createBothAccounts } from '@/lib/integrated-finance';
 import { getWalletUserById, saveWalletUser } from '@/lib/db/file-adapter';
+import { sendKYCApprovedEmail, sendKYCRejectedEmail } from '@/lib/email';
 
 const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET!);
 
@@ -58,6 +59,19 @@ export async function POST(req: NextRequest) {
         `SANDBOX-${Date.now()}`,
         verified
       );
+
+      // Send KYC result email
+      const userEmail = payload.email as string;
+      const userFirstName = (payload.firstName as string) ?? 'there';
+      try {
+        if (verified) {
+          await sendKYCApprovedEmail(userEmail, userFirstName);
+        } else {
+          await sendKYCRejectedEmail(userEmail, userFirstName);
+        }
+      } catch (emailErr) {
+        console.error('[kyc/verify-age] email failed:', emailErr);
+      }
 
       // ── On approval: create Integrated Finance client + GBP/EUR accounts ──
       let ifClientId: string | undefined;

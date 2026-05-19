@@ -1,6 +1,8 @@
 import { ApprovalRequest, BusinessNotification } from '@/types/business';
 import { v4 as uuidv4 } from 'uuid';
 import { saveNotification } from './business-db';
+import { getWalletUserById } from './db/file-adapter';
+import { sendBulkPaymentApprovalEmail, sendBulkPaymentCompletedEmail } from './email';
 
 function fmt(amountMinor: number, currency: 'GBP' | 'EUR'): string {
   const symbol = currency === 'GBP' ? '£' : '€';
@@ -43,6 +45,24 @@ export async function notifyApprovalRequired(approval: ApprovalRequest): Promise
   // }
 
   console.log(`[notifications] Approval notification stored for wallet user ${approval.walletUserId}`);
+
+  // Send approval request email to wallet owner
+  try {
+    const walletUser = await getWalletUserById(approval.walletUserId);
+    if (walletUser?.email) {
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://lifestyle.money';
+      await sendBulkPaymentApprovalEmail(walletUser.email, {
+        firstName: walletUser.firstName ?? 'there',
+        businessName: approval.businessName,
+        totalAmount: fmt(approval.totalAmount, approval.currency),
+        currency: approval.currency,
+        recipientCount: approval.totalPayments,
+        approvalUrl: `${appUrl}/approvals`,
+      });
+    }
+  } catch (emailErr) {
+    console.error('[notifications] sendBulkPaymentApprovalEmail failed:', emailErr);
+  }
 }
 
 export async function notifyPaymentResult(
@@ -92,4 +112,22 @@ export async function notifyPaymentResult(
   };
 
   await saveNotification(notification);
+
+  // Send completion email to wallet owner for completed batches
+  if (status === 'completed') {
+    try {
+      const walletUser = await getWalletUserById(walletUserId);
+      if (walletUser?.email) {
+        await sendBulkPaymentCompletedEmail(walletUser.email, {
+          businessName,
+          totalAmount: fmt(totalAmount, currency),
+          currency,
+          recipientCount: totalPayments,
+          batchRef: `BATCH-${Date.now()}`,
+        });
+      }
+    } catch (emailErr) {
+      console.error('[notifications] sendBulkPaymentCompletedEmail failed:', emailErr);
+    }
+  }
 }

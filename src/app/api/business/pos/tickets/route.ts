@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getBusinessSession } from '@/lib/business-auth';
 import { getBusinessAccountById } from '@/lib/business-db';
 import { createTicket, getTicketsByBusiness } from '@/lib/ticket-db';
+import { sendTicketClaimEmail } from '@/lib/email';
 import type { CreateTicketRequest } from '@/types/ticket';
 
 export async function GET() {
@@ -46,11 +47,18 @@ export async function POST(req: NextRequest) {
     customerEmail: customerEmail.toLowerCase().trim(),
   });
 
-  // Stub: in production, send an email here via SendGrid / Resend / etc.
   const claimUrl = `${process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'}/tickets/claim?token=${ticket.claimToken}`;
-  console.log(`[TICKET EMAIL STUB] To: ${ticket.customerEmail}`);
-  console.log(`[TICKET EMAIL STUB] Subject: Your ticket for ${ticket.eventName}`);
-  console.log(`[TICKET EMAIL STUB] Claim link: ${claimUrl}`);
+
+  try {
+    await sendTicketClaimEmail(ticket.customerEmail, {
+      firstName: ticket.customerEmail.split('@')[0], // best-effort first name
+      eventName: ticket.eventName,
+      claimUrl,
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+    });
+  } catch (emailErr) {
+    console.error('[tickets] sendTicketClaimEmail failed:', emailErr);
+  }
 
   return NextResponse.json({ ticket, claimUrl }, { status: 201 });
 }

@@ -10,6 +10,7 @@ import { SignJWT } from 'jose';
 import { syncWalletRegistration, createOnboardingDeal } from '@/lib/hubspot';
 import { createAffiliateProfile, recordReferral } from '@/lib/affiliate';
 import { savePendingBizReferral } from '@/lib/business-affiliate-db';
+import { sendWelcomeEmail } from '@/lib/email';
 import type { WalletUser } from '@/types/wallet';
 
 const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET!);
@@ -83,6 +84,13 @@ export async function POST(req: NextRequest) {
           referredEmail: email,
         });
       }
+    }
+
+    // Send welcome email
+    try {
+      await sendWelcomeEmail(email, firstName);
+    } catch (emailErr) {
+      console.error('[register] sendWelcomeEmail failed:', emailErr);
     }
 
     // Issue JWT session token
