@@ -3,1506 +3,309 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Lifestyle.Money — Modern financial services built for real life. Fast payments, transparent fees, total control." />
-  <title>Lifestyle.Money — Banking Built for Real Life</title>
+  <meta name="description" content="Lifestyle.Money — the payment solution for your lifestyle. Personal wallets and named business accounts, built for people and industries mainstream banks overlook." />
+  <title>Lifestyle.Money — The Payment Solution for Your Lifestyle</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <style>
-    /* ─── Design Tokens ─────────────────────────────────────────── */
-    :root {
-      --bg-base:        #080c14;
-      --bg-surface:     #0f1623;
-      --bg-card:        rgba(255,255,255,0.04);
-      --bg-card-hover:  rgba(255,255,255,0.07);
-      --border:         rgba(255,255,255,0.08);
-      --border-bright:  rgba(255,255,255,0.15);
-
-      --accent-1:       #7c3aed;   /* violet */
-      --accent-2:       #06b6d4;   /* cyan */
-      --accent-3:       #a855f7;   /* purple */
-      --gradient:       linear-gradient(135deg, #7c3aed 0%, #06b6d4 100%);
-      --gradient-text:  linear-gradient(135deg, #a78bfa 0%, #38bdf8 100%);
-      --gradient-glow:  radial-gradient(ellipse at center, rgba(124,58,237,0.3) 0%, transparent 70%);
-
-      --text-primary:   #f1f5f9;
-      --text-secondary: #94a3b8;
-      --text-muted:     #475569;
-
-      --radius-sm:  0.5rem;
-      --radius-md:  1rem;
-      --radius-lg:  1.5rem;
-      --radius-xl:  2rem;
-      --radius-pill: 9999px;
-
-      --shadow-card: 0 0 0 1px rgba(255,255,255,0.06), 0 4px 24px rgba(0,0,0,0.4);
-      --shadow-glow: 0 0 60px rgba(124,58,237,0.25);
-
-      --font: 'Inter', system-ui, -apple-system, sans-serif;
-      --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-    }
-
-    /* ─── Reset ──────────────────────────────────────────────────── */
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
-    body {
-      font-family: var(--font);
-      background: var(--bg-base);
-      color: var(--text-primary);
-      line-height: 1.6;
-      overflow-x: hidden;
-    }
-    img { max-width: 100%; display: block; }
-    a { color: inherit; text-decoration: none; }
-
-    /* ─── Utilities ──────────────────────────────────────────────── */
-    .gradient-text {
-      background: var(--gradient-text);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-    }
-    .container {
-      max-width: 1160px;
-      margin: 0 auto;
-      padding: 0 1.5rem;
-    }
-    .btn-primary {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.875rem 2rem;
-      background: var(--gradient);
-      color: #fff;
-      font-weight: 600;
-      font-size: 1rem;
-      border-radius: var(--radius-pill);
-      border: none;
-      cursor: pointer;
-      transition: var(--transition);
-      box-shadow: 0 4px 24px rgba(124,58,237,0.4);
-      letter-spacing: -0.01em;
-    }
-    .btn-primary:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 8px 32px rgba(124,58,237,0.5);
-    }
-    .btn-ghost {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.875rem 1.75rem;
-      background: transparent;
-      color: var(--text-primary);
-      font-weight: 500;
-      font-size: 1rem;
-      border-radius: var(--radius-pill);
-      border: 1px solid var(--border-bright);
-      cursor: pointer;
-      transition: var(--transition);
-    }
-    .btn-ghost:hover {
-      background: var(--bg-card-hover);
-      border-color: rgba(255,255,255,0.25);
-    }
-    .chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      padding: 0.35rem 0.875rem;
-      background: rgba(124,58,237,0.15);
-      border: 1px solid rgba(124,58,237,0.3);
-      border-radius: var(--radius-pill);
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: #a78bfa;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-    }
-
-    /* ─── Noise texture overlay ──────────────────────────────────── */
-    body::before {
-      content: '';
-      position: fixed;
-      inset: 0;
-      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
-      pointer-events: none;
-      z-index: 0;
-      opacity: 0.5;
-    }
-
-    /* ─── Nav ────────────────────────────────────────────────────── */
-    nav {
-      position: fixed;
-      top: 0; left: 0; right: 0;
-      z-index: 100;
-      padding: 1.25rem 0;
-      transition: var(--transition);
-    }
-    nav.scrolled {
-      background: rgba(8,12,20,0.85);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      border-bottom: 1px solid var(--border);
-      padding: 0.875rem 0;
-    }
-    .nav-inner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .nav-logo {
-      font-size: 1.25rem;
-      font-weight: 800;
-      letter-spacing: -0.03em;
-    }
-    .nav-logo span { color: var(--text-secondary); font-weight: 300; }
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: 2rem;
-      list-style: none;
-    }
-    .nav-links a {
-      font-size: 0.9rem;
-      font-weight: 500;
-      color: var(--text-secondary);
-      transition: color var(--transition);
-    }
-    .nav-links a:hover { color: var(--text-primary); }
-    .nav-cta { display: flex; align-items: center; gap: 1rem; }
-    .nav-cta .btn-primary { padding: 0.625rem 1.25rem; font-size: 0.9rem; }
-
-    @media (max-width: 768px) {
-      .nav-links { display: none; }
-    }
-
-    /* ─── Hero ───────────────────────────────────────────────────── */
-    .hero {
-      position: relative;
-      padding: 10rem 0 6rem;
-      text-align: center;
-      overflow: hidden;
-    }
-    .hero-glow {
-      position: absolute;
-      top: 0; left: 50%;
-      transform: translateX(-50%);
-      width: 900px;
-      height: 600px;
-      background: radial-gradient(ellipse at 50% 0%, rgba(124,58,237,0.35) 0%, rgba(6,182,212,0.1) 50%, transparent 70%);
-      pointer-events: none;
-    }
-    .hero-content { position: relative; z-index: 1; }
-    .hero .chip { margin-bottom: 1.75rem; }
-    .hero h1 {
-      font-size: clamp(2.75rem, 6vw, 5rem);
-      font-weight: 900;
-      letter-spacing: -0.04em;
-      line-height: 1.05;
-      margin-bottom: 1.5rem;
-      max-width: 800px;
-      margin-left: auto;
-      margin-right: auto;
-    }
-    .hero p {
-      font-size: clamp(1.05rem, 2vw, 1.25rem);
-      color: var(--text-secondary);
-      max-width: 560px;
-      margin: 0 auto 2.5rem;
-      line-height: 1.7;
-      font-weight: 400;
-    }
-    .hero-actions {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 1rem;
-      flex-wrap: wrap;
-    }
-    .hero-trust {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 2rem;
-      margin-top: 3.5rem;
-      flex-wrap: wrap;
-    }
-    .trust-item {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      font-size: 0.85rem;
-      color: var(--text-muted);
-      font-weight: 500;
-    }
-    .trust-item svg { flex-shrink: 0; }
-
-    /* ─── Phone Mockup ───────────────────────────────────────────── */
-    .hero-visual {
-      position: relative;
-      margin-top: 5rem;
-      height: 420px;
-      display: flex;
-      align-items: flex-end;
-      justify-content: center;
-      gap: 1.5rem;
-    }
-    .phone-card {
-      background: var(--bg-surface);
-      border: 1px solid var(--border-bright);
-      border-radius: var(--radius-xl);
-      padding: 1.5rem;
-      box-shadow: var(--shadow-card), var(--shadow-glow);
-      position: relative;
-      overflow: hidden;
-    }
-    .phone-card::before {
-      content: '';
-      position: absolute;
-      top: 0; left: 0; right: 0;
-      height: 2px;
-      background: var(--gradient);
-      border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-    }
-    .phone-main {
-      width: 260px;
-      height: 380px;
-      display: flex;
-      flex-direction: column;
-    }
-    .phone-status {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 1.25rem;
-    }
-    .phone-logo-sm {
-      font-size: 0.8rem;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-    }
-    .phone-notif {
-      width: 8px; height: 8px;
-      border-radius: 50%;
-      background: #22c55e;
-      box-shadow: 0 0 8px #22c55e;
-    }
-    .balance-label {
-      font-size: 0.75rem;
-      color: var(--text-muted);
-      margin-bottom: 0.25rem;
-    }
-    .balance-amount {
-      font-size: 2rem;
-      font-weight: 800;
-      letter-spacing: -0.04em;
-      margin-bottom: 0.25rem;
-    }
-    .balance-sub {
-      font-size: 0.75rem;
-      color: #22c55e;
-      font-weight: 600;
-    }
-    .phone-card-graphic {
-      margin: 1.25rem 0;
-      height: 80px;
-      background: var(--gradient);
-      border-radius: var(--radius-md);
-      position: relative;
-      overflow: hidden;
-      display: flex;
-      align-items: flex-end;
-      padding: 0.875rem;
-    }
-    .phone-card-graphic::after {
-      content: '';
-      position: absolute;
-      top: -20px; right: -20px;
-      width: 100px; height: 100px;
-      border-radius: 50%;
-      background: rgba(255,255,255,0.1);
-    }
-    .card-chip {
-      font-size: 0.7rem;
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      color: rgba(255,255,255,0.9);
-    }
-    .phone-txns { flex: 1; }
-    .phone-txns-label {
-      font-size: 0.7rem;
-      color: var(--text-muted);
-      margin-bottom: 0.75rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-    .txn {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      padding: 0.5rem 0;
-      border-bottom: 1px solid var(--border);
-    }
-    .txn:last-child { border-bottom: none; }
-    .txn-icon {
-      width: 32px; height: 32px;
-      border-radius: var(--radius-sm);
-      background: var(--bg-card);
-      display: flex; align-items: center; justify-content: center;
-      font-size: 0.9rem;
-      flex-shrink: 0;
-    }
-    .txn-info { flex: 1; min-width: 0; }
-    .txn-name { font-size: 0.8rem; font-weight: 600; }
-    .txn-date { font-size: 0.7rem; color: var(--text-muted); }
-    .txn-amount { font-size: 0.8rem; font-weight: 700; }
-    .txn-amount.positive { color: #22c55e; }
-    .txn-amount.negative { color: var(--text-secondary); }
-
-    .phone-side {
-      width: 200px;
-      height: 300px;
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-    }
-    .phone-side-card {
-      background: var(--bg-surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      padding: 1.125rem;
-      position: relative;
-      overflow: hidden;
-      flex: 1;
-    }
-    .phone-side-card::before {
-      content: '';
-      position: absolute;
-      top: 0; left: 0; right: 0;
-      height: 1px;
-      background: var(--gradient);
-    }
-    .side-icon { font-size: 1.25rem; margin-bottom: 0.5rem; }
-    .side-label { font-size: 0.7rem; color: var(--text-muted); margin-bottom: 0.2rem; }
-    .side-value { font-size: 1rem; font-weight: 800; letter-spacing: -0.03em; }
-    .side-change { font-size: 0.7rem; color: #22c55e; font-weight: 600; margin-top: 0.1rem; }
-
-    .floating-badge {
-      position: absolute;
-      background: var(--bg-surface);
-      border: 1px solid var(--border-bright);
-      border-radius: var(--radius-lg);
-      padding: 0.75rem 1rem;
-      box-shadow: var(--shadow-card);
-      font-size: 0.8rem;
-      font-weight: 600;
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      animation: float 4s ease-in-out infinite;
-      white-space: nowrap;
-    }
-    .badge-1 { top: 40px; left: -20px; animation-delay: 0s; }
-    .badge-2 { bottom: 60px; right: -10px; animation-delay: 2s; }
-    @keyframes float {
-      0%, 100% { transform: translateY(0); }
-      50%       { transform: translateY(-8px); }
-    }
-
-    @media (max-width: 768px) {
-      .phone-side { display: none; }
-      .floating-badge { display: none; }
-      .hero-visual { height: auto; }
-    }
-
-    /* ─── Stats bar ──────────────────────────────────────────────── */
-    .stats-bar {
-      padding: 3rem 0;
-      border-top: 1px solid var(--border);
-      border-bottom: 1px solid var(--border);
-    }
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-      gap: 2rem;
-      text-align: center;
-    }
-    .stat-value {
-      font-size: 2.25rem;
-      font-weight: 900;
-      letter-spacing: -0.04em;
-      line-height: 1;
-      margin-bottom: 0.4rem;
-    }
-    .stat-label {
-      font-size: 0.85rem;
-      color: var(--text-muted);
-      font-weight: 500;
-    }
-
-    /* ─── Section shared ─────────────────────────────────────────── */
-    section { padding: 6rem 0; }
-    .section-header {
-      text-align: center;
-      max-width: 640px;
-      margin: 0 auto 4rem;
-    }
-    .section-header .chip { margin-bottom: 1rem; }
-    .section-header h2 {
-      font-size: clamp(2rem, 4vw, 3rem);
-      font-weight: 900;
-      letter-spacing: -0.04em;
-      line-height: 1.1;
-      margin-bottom: 1rem;
-    }
-    .section-header p {
-      color: var(--text-secondary);
-      font-size: 1.05rem;
-      line-height: 1.7;
-    }
-
-    /* ─── Benefits ───────────────────────────────────────────────── */
-    .benefits-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 1.25rem;
-    }
-    .benefit-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      padding: 2rem;
-      transition: var(--transition);
-      position: relative;
-      overflow: hidden;
-    }
-    .benefit-card::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(135deg, rgba(124,58,237,0.05) 0%, transparent 60%);
-      opacity: 0;
-      transition: var(--transition);
-    }
-    .benefit-card:hover {
-      border-color: var(--border-bright);
-      background: var(--bg-card-hover);
-      transform: translateY(-4px);
-      box-shadow: 0 8px 40px rgba(0,0,0,0.3);
-    }
-    .benefit-card:hover::after { opacity: 1; }
-    .benefit-icon {
-      width: 48px; height: 48px;
-      border-radius: var(--radius-md);
-      background: rgba(124,58,237,0.15);
-      border: 1px solid rgba(124,58,237,0.25);
-      display: flex; align-items: center; justify-content: center;
-      font-size: 1.4rem;
-      margin-bottom: 1.25rem;
-    }
-    .benefit-card h3 {
-      font-size: 1.1rem;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      margin-bottom: 0.6rem;
-    }
-    .benefit-card p {
-      font-size: 0.9rem;
-      color: var(--text-secondary);
-      line-height: 1.65;
-    }
-
-    /* ─── Feature Showcase ───────────────────────────────────────── */
-    .showcase {
-      background: var(--bg-surface);
-      border-top: 1px solid var(--border);
-      border-bottom: 1px solid var(--border);
-    }
-    .showcase-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 5rem;
-      align-items: center;
-    }
-    @media (max-width: 768px) {
-      .showcase-grid { grid-template-columns: 1fr; gap: 3rem; }
-      .showcase-grid.reverse { direction: ltr; }
-    }
-    .showcase-grid.reverse .showcase-visual { order: -1; }
-    @media (max-width: 768px) {
-      .showcase-grid.reverse .showcase-visual { order: 0; }
-    }
-    .showcase-content .chip { margin-bottom: 1rem; }
-    .showcase-content h2 {
-      font-size: clamp(1.75rem, 3vw, 2.5rem);
-      font-weight: 900;
-      letter-spacing: -0.04em;
-      line-height: 1.1;
-      margin-bottom: 1rem;
-    }
-    .showcase-content p {
-      color: var(--text-secondary);
-      font-size: 1rem;
-      line-height: 1.7;
-      margin-bottom: 1.5rem;
-    }
-    .feature-list {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-      margin-bottom: 2rem;
-    }
-    .feature-item {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      font-size: 0.9rem;
-      font-weight: 500;
-    }
-    .feature-check {
-      width: 20px; height: 20px;
-      border-radius: 50%;
-      background: rgba(34,197,94,0.15);
-      border: 1px solid rgba(34,197,94,0.3);
-      display: flex; align-items: center; justify-content: center;
-      flex-shrink: 0;
-      font-size: 0.65rem;
-      color: #22c55e;
-    }
-    .showcase-visual {
-      position: relative;
-    }
-    .visual-card {
-      background: var(--bg-base);
-      border: 1px solid var(--border-bright);
-      border-radius: var(--radius-xl);
-      overflow: hidden;
-      box-shadow: var(--shadow-card), var(--shadow-glow);
-    }
-    .visual-header {
-      padding: 1.25rem 1.5rem;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .visual-title { font-size: 0.9rem; font-weight: 700; }
-    .visual-badge {
-      font-size: 0.7rem;
-      font-weight: 700;
-      padding: 0.2rem 0.6rem;
-      border-radius: var(--radius-pill);
-      background: rgba(34,197,94,0.15);
-      color: #22c55e;
-      border: 1px solid rgba(34,197,94,0.3);
-    }
-    .visual-body { padding: 1.5rem; }
-    .bar-chart {
-      display: flex;
-      align-items: flex-end;
-      gap: 0.5rem;
-      height: 120px;
-      margin-bottom: 1rem;
-    }
-    .bar {
-      flex: 1;
-      border-radius: 4px 4px 0 0;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      position: relative;
-      transition: var(--transition);
-      min-height: 20px;
-    }
-    .bar.active {
-      background: var(--gradient);
-      border: none;
-      box-shadow: 0 0 20px rgba(124,58,237,0.3);
-    }
-    .bar-labels {
-      display: flex;
-      gap: 0.5rem;
-    }
-    .bar-label { flex: 1; font-size: 0.65rem; color: var(--text-muted); text-align: center; }
-    .spend-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0.6rem 0;
-      border-bottom: 1px solid var(--border);
-      font-size: 0.85rem;
-    }
-    .spend-row:last-child { border-bottom: none; }
-    .spend-cat {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      font-weight: 500;
-    }
-    .spend-dot {
-      width: 8px; height: 8px;
-      border-radius: 50%;
-    }
-    .spend-val { font-weight: 700; }
-    .spend-bar-wrap { flex: 1; margin: 0 1rem; height: 4px; background: var(--border); border-radius: var(--radius-pill); overflow: hidden; }
-    .spend-bar-fill { height: 100%; border-radius: var(--radius-pill); background: var(--gradient); }
-
-    /* Payments visual */
-    .payment-list { display: flex; flex-direction: column; gap: 0.75rem; }
-    .payment-row {
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-      padding: 0.875rem;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-    }
-    .payment-avatar {
-      width: 36px; height: 36px;
-      border-radius: 50%;
-      background: var(--gradient);
-      display: flex; align-items: center; justify-content: center;
-      font-size: 0.75rem;
-      font-weight: 700;
-      flex-shrink: 0;
-    }
-    .payment-info { flex: 1; min-width: 0; }
-    .payment-name { font-size: 0.85rem; font-weight: 600; }
-    .payment-time { font-size: 0.7rem; color: var(--text-muted); }
-    .payment-amount { font-size: 0.9rem; font-weight: 800; }
-    .payment-status {
-      font-size: 0.65rem;
-      font-weight: 700;
-      padding: 0.15rem 0.5rem;
-      border-radius: var(--radius-pill);
-    }
-    .status-sent {
-      background: rgba(34,197,94,0.12);
-      color: #22c55e;
-      border: 1px solid rgba(34,197,94,0.2);
-    }
-    .status-pending {
-      background: rgba(251,191,36,0.12);
-      color: #fbbf24;
-      border: 1px solid rgba(251,191,36,0.2);
-    }
-
-    /* ─── How it works ───────────────────────────────────────────── */
-    .steps {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 2rem;
-      position: relative;
-    }
-    .steps::before {
-      content: '';
-      position: absolute;
-      top: 1.5rem;
-      left: 10%;
-      right: 10%;
-      height: 1px;
-      background: linear-gradient(90deg, transparent, var(--border-bright), transparent);
-    }
-    @media (max-width: 768px) { .steps::before { display: none; } }
-    .step { text-align: center; padding: 0 1rem; }
-    .step-num {
-      width: 48px; height: 48px;
-      border-radius: 50%;
-      background: var(--gradient);
-      color: #fff;
-      font-weight: 800;
-      font-size: 1.1rem;
-      display: flex; align-items: center; justify-content: center;
-      margin: 0 auto 1.25rem;
-      box-shadow: 0 0 30px rgba(124,58,237,0.4);
-    }
-    .step h3 {
-      font-size: 1rem;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      margin-bottom: 0.5rem;
-    }
-    .step p {
-      font-size: 0.875rem;
-      color: var(--text-secondary);
-      line-height: 1.6;
-    }
-
-    /* ─── Trust ──────────────────────────────────────────────────── */
-    .trust-section { background: var(--bg-surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
-    .trust-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 1.5rem;
-    }
-    .trust-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      padding: 1.75rem;
-      text-align: center;
-      transition: var(--transition);
-    }
-    .trust-card:hover {
-      border-color: var(--border-bright);
-      transform: translateY(-2px);
-    }
-    .trust-icon { font-size: 2rem; margin-bottom: 0.875rem; }
-    .trust-card h4 { font-size: 0.95rem; font-weight: 700; margin-bottom: 0.5rem; }
-    .trust-card p { font-size: 0.8rem; color: var(--text-muted); line-height: 1.5; }
-
-    /* ─── Testimonials ───────────────────────────────────────────── */
-    .testimonials-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 1.25rem;
-    }
-    .testimonial-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      padding: 1.75rem;
-      transition: var(--transition);
-    }
-    .testimonial-card:hover {
-      border-color: var(--border-bright);
-      transform: translateY(-2px);
-    }
-    .stars { color: #fbbf24; font-size: 0.9rem; letter-spacing: 0.1em; margin-bottom: 1rem; }
-    .testimonial-text {
-      font-size: 0.95rem;
-      line-height: 1.7;
-      color: var(--text-secondary);
-      margin-bottom: 1.25rem;
-      font-style: italic;
-    }
-    .testimonial-author {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-    }
-    .author-avatar {
-      width: 36px; height: 36px;
-      border-radius: 50%;
-      background: var(--gradient);
-      display: flex; align-items: center; justify-content: center;
-      font-size: 0.8rem;
-      font-weight: 700;
-      flex-shrink: 0;
-    }
-    .author-name { font-size: 0.875rem; font-weight: 700; }
-    .author-role { font-size: 0.75rem; color: var(--text-muted); }
-
-    /* ─── CTA Banner ─────────────────────────────────────────────── */
-    .cta-banner {
-      position: relative;
-      overflow: hidden;
-    }
-    .cta-glow {
-      position: absolute;
-      inset: 0;
-      background: radial-gradient(ellipse at 50% 50%, rgba(124,58,237,0.25) 0%, transparent 70%);
-    }
-    .cta-inner {
-      position: relative;
-      text-align: center;
-      max-width: 640px;
-      margin: 0 auto;
-    }
-    .cta-inner h2 {
-      font-size: clamp(2rem, 4vw, 3rem);
-      font-weight: 900;
-      letter-spacing: -0.04em;
-      line-height: 1.1;
-      margin-bottom: 1rem;
-    }
-    .cta-inner p {
-      color: var(--text-secondary);
-      font-size: 1.05rem;
-      margin-bottom: 2.5rem;
-      line-height: 1.7;
-    }
-    .cta-actions {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 1rem;
-      flex-wrap: wrap;
-    }
-    .waitlist-form {
-      display: flex;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-      justify-content: center;
-      max-width: 480px;
-      margin: 0 auto;
-    }
-    .waitlist-input {
-      flex: 1;
-      min-width: 220px;
-      padding: 0.875rem 1.25rem;
-      background: rgba(255,255,255,0.06);
-      border: 1px solid var(--border-bright);
-      border-radius: var(--radius-pill);
-      color: var(--text-primary);
-      font-size: 0.95rem;
-      font-family: var(--font);
-      outline: none;
-      transition: var(--transition);
-    }
-    .waitlist-input::placeholder { color: var(--text-muted); }
-    .waitlist-input:focus {
-      border-color: var(--accent-1);
-      background: rgba(124,58,237,0.08);
-    }
-
-    /* ─── Footer ─────────────────────────────────────────────────── */
-    footer {
-      border-top: 1px solid var(--border);
-      padding: 3rem 0;
-    }
-    .footer-inner {
-      display: grid;
-      grid-template-columns: 1.5fr repeat(3, 1fr);
-      gap: 3rem;
-    }
-    @media (max-width: 768px) {
-      .footer-inner { grid-template-columns: 1fr 1fr; gap: 2rem; }
-    }
-    @media (max-width: 480px) {
-      .footer-inner { grid-template-columns: 1fr; }
-    }
-    .footer-brand h3 {
-      font-size: 1.15rem;
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      margin-bottom: 0.75rem;
-    }
-    .footer-brand p {
-      font-size: 0.85rem;
-      color: var(--text-muted);
-      line-height: 1.6;
-      max-width: 240px;
-    }
-    .footer-col h4 {
-      font-size: 0.8rem;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      color: var(--text-muted);
-      margin-bottom: 1rem;
-    }
-    .footer-col ul { list-style: none; display: flex; flex-direction: column; gap: 0.6rem; }
-    .footer-col li a {
-      font-size: 0.875rem;
-      color: var(--text-secondary);
-      transition: color var(--transition);
-    }
-    .footer-col li a:hover { color: var(--text-primary); }
-    .footer-bottom {
-      margin-top: 2.5rem;
-      padding-top: 1.5rem;
-      border-top: 1px solid var(--border);
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 1.5rem;
-      flex-wrap: wrap;
-    }
-    .footer-legal {
-      font-size: 0.75rem;
-      color: var(--text-muted);
-      line-height: 1.6;
-      max-width: 600px;
-    }
-    .footer-copy { font-size: 0.75rem; color: var(--text-muted); white-space: nowrap; }
-
-    /* ─── Scroll animations ──────────────────────────────────────── */
-    .fade-up {
-      opacity: 0;
-      transform: translateY(30px);
-      transition: opacity 0.6s ease, transform 0.6s ease;
-    }
-    .fade-up.visible {
-      opacity: 1;
-      transform: translateY(0);
-    }
-    .stagger-1 { transition-delay: 0.1s; }
-    .stagger-2 { transition-delay: 0.2s; }
-    .stagger-3 { transition-delay: 0.3s; }
-    .stagger-4 { transition-delay: 0.4s; }
-
-    /* ─── Pulse glow on hero stat ────────────────────────────────── */
-    @keyframes pulse-glow {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.6; }
-    }
-    .live-dot {
-      display: inline-block;
-      width: 7px; height: 7px;
-      border-radius: 50%;
-      background: #22c55e;
-      box-shadow: 0 0 6px #22c55e;
-      margin-right: 0.4rem;
-      animation: pulse-glow 2s ease-in-out infinite;
-    }
-  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/holding.css" />
 </head>
 <body>
 
-  <!-- ─── Nav ─────────────────────────────────────────────────────── -->
+  <!-- ─── Nav ─────────────────────────────────────────────────────────── -->
   <nav id="nav" aria-label="Main navigation">
     <div class="container nav-inner">
-      <a href="#" class="nav-logo" aria-label="Lifestyle.Money home">
-        Lifestyle<span>.</span>Money
-      </a>
+      <a href="/" class="nav-logo" aria-label="Lifestyle.Money home">Lifestyle<span class="dot">.</span>Money</a>
       <ul class="nav-links" role="list">
-        <li><a href="#benefits">Features</a></li>
-        <li><a href="#how-it-works">How it works</a></li>
-        <li><a href="#security">Security</a></li>
-        <li><a href="#about">About</a></li>
+        <li><a href="/personal.html">Personal</a></li>
+        <li><a href="/business.html">Business</a></li>
+        <li><a href="/#sectors">Who we serve</a></li>
+        <li><a href="/#security">Security</a></li>
       </ul>
       <div class="nav-cta">
-        <a href="#join" class="btn-primary">Get Early Access</a>
+        <a href="https://waitlist.lifestyle.money" class="btn btn-brass btn-sm">Join the Waitlist</a>
       </div>
     </div>
   </nav>
 
-  <!-- ─── Hero ─────────────────────────────────────────────────────── -->
-  <header class="hero" role="banner">
-    <div class="hero-glow" aria-hidden="true"></div>
-    <div class="container hero-content">
-      <div class="chip">
-        <span class="live-dot" aria-hidden="true"></span>
-        Now accepting early access applications
-      </div>
-      <h1>
-        Money that moves<br />
-        <span class="gradient-text">at your speed.</span>
-      </h1>
-      <p>
-        A smarter, faster, and more transparent way to manage your money.
-        No legacy systems. No unnecessary friction. No judgement.
-      </p>
-      <div class="hero-actions">
-        <a href="#join" class="btn-primary">
-          Get Early Access
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </a>
-        <a href="#benefits" class="btn-ghost">See how it works</a>
-      </div>
-      <div class="hero-trust" role="list" aria-label="Trust signals">
-        <div class="trust-item" role="listitem">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path d="M8 1.5L2 4v4c0 3.3 2.5 6.3 6 7 3.5-.7 6-3.7 6-7V4L8 1.5z" stroke="#6b7280" stroke-width="1.2" stroke-linejoin="round"/>
-          </svg>
-          FCA Regulated
-        </div>
-        <div class="trust-item" role="listitem">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <rect x="2" y="6" width="12" height="8" rx="1.5" stroke="#6b7280" stroke-width="1.2"/>
-            <path d="M5 6V4.5a3 3 0 116 0V6" stroke="#6b7280" stroke-width="1.2" stroke-linecap="round"/>
-          </svg>
-          256-bit Encryption
-        </div>
-        <div class="trust-item" role="listitem">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <circle cx="8" cy="8" r="6" stroke="#6b7280" stroke-width="1.2"/>
-            <path d="M5 8l2 2 4-4" stroke="#6b7280" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          FSCS Protected
-        </div>
-        <div class="trust-item" role="listitem">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path d="M8 2v4l3 1.5" stroke="#6b7280" stroke-width="1.2" stroke-linecap="round"/>
-            <circle cx="8" cy="8" r="6" stroke="#6b7280" stroke-width="1.2"/>
-          </svg>
-          Instant Transfers
-        </div>
-      </div>
-    </div>
-
-    <!-- Visual mock -->
+  <!-- ─── Hero — full-bleed image, text overlaid ───────────────────────── -->
+  <header class="hero">
+    <img class="media-fill" src="/images/1_HERO_HOME.png" alt="" style="object-position:72% 35%" aria-hidden="true" />
+    <div class="hero-scrim" aria-hidden="true"></div>
     <div class="container">
-      <div class="hero-visual" aria-hidden="true">
-        <!-- Floating badges -->
-        <div class="floating-badge badge-1">
-          ✅ &nbsp;Payment sent instantly
-        </div>
-        <div class="floating-badge badge-2">
-          🔒 &nbsp;Bank-grade security
-        </div>
-
-        <!-- Side cards -->
-        <div class="phone-side">
-          <div class="phone-side-card">
-            <div class="side-icon">📈</div>
-            <div class="side-label">This month</div>
-            <div class="side-value">+£4,280</div>
-            <div class="side-change">↑ 12% vs last month</div>
-          </div>
-          <div class="phone-side-card">
-            <div class="side-icon">⚡</div>
-            <div class="side-label">Avg. transfer speed</div>
-            <div class="side-value">&lt; 30s</div>
-            <div class="side-change">Instant Faster Payments</div>
-          </div>
-        </div>
-
-        <!-- Main phone -->
-        <div class="phone-card phone-main">
-          <div class="phone-status">
-            <span class="phone-logo-sm">L.Money</span>
-            <span class="phone-notif" title="Online"></span>
-          </div>
-          <div class="balance-label">Available balance</div>
-          <div class="balance-amount">£12,480<span style="font-size:1rem;color:var(--text-muted)">.00</span></div>
-          <div class="balance-sub">↑ +£840.00 this week</div>
-          <div class="phone-card-graphic">
-            <span class="card-chip">LIFESTYLE · MONEY</span>
-          </div>
-          <div class="phone-txns">
-            <div class="phone-txns-label">Recent</div>
-            <div class="txn">
-              <div class="txn-icon">🚀</div>
-              <div class="txn-info">
-                <div class="txn-name">Stripe Payout</div>
-                <div class="txn-date">Today, 14:22</div>
-              </div>
-              <div class="txn-amount positive">+£1,200</div>
-            </div>
-            <div class="txn">
-              <div class="txn-icon">🏠</div>
-              <div class="txn-info">
-                <div class="txn-name">Rent Transfer</div>
-                <div class="txn-date">Yesterday</div>
-              </div>
-              <div class="txn-amount negative">−£850</div>
-            </div>
-            <div class="txn">
-              <div class="txn-icon">☕</div>
-              <div class="txn-info">
-                <div class="txn-name">Monzo Refund</div>
-                <div class="txn-date">Mon 17 Mar</div>
-              </div>
-              <div class="txn-amount positive">+£24.50</div>
-            </div>
-          </div>
+      <div class="hero-content fade-up">
+        <div class="chip">Coming soon</div>
+        <h1>The payment<br />solution for your<br /><span class="accent-text">Lifestyle</span>.</h1>
+        <p class="lede">Multi-currency wallets and named business accounts, built for the people and industries mainstream banks turn away.</p>
+        <div class="hero-actions">
+          <a href="https://waitlist.lifestyle.money" class="btn btn-brass">Join the Waitlist</a>
+          <a href="#features" class="btn btn-outline-ivory">Explore features</a>
         </div>
       </div>
     </div>
   </header>
 
-  <!-- ─── Stats bar ─────────────────────────────────────────────────── -->
-  <section class="stats-bar" aria-label="Key statistics">
+  <!-- ─── Trust strip ─────────────────────────────────────────────────── -->
+  <section class="trust-strip">
     <div class="container">
-      <div class="stats-grid">
-        <div class="fade-up stagger-1">
-          <div class="stat-value gradient-text">£2B+</div>
-          <div class="stat-label">Processed annually</div>
+      <div class="trust-strip-inner">
+        <div class="trust-item"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="6" width="12" height="8" rx="1.5" stroke="currentColor" stroke-width="1.2"/><path d="M5 6V4.5a3 3 0 116 0V6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>Safeguarded funds</div>
+        <div class="trust-item"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.2"/><path d="M5 8l2 2 4-4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Bank-level KYC &amp; AML</div>
+        <div class="trust-item"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.5L2 4v4c0 3.3 2.5 6.3 6 7 3.5-.7 6-3.7 6-7V4L8 1.5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>AI fraud monitoring</div>
+        <div class="trust-item"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="6" width="12" height="8" rx="1.5" stroke="currentColor" stroke-width="1.2"/><circle cx="8" cy="10" r="1.3" fill="currentColor"/></svg>256-bit encryption</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── Personal / Business split ──────────────────────────────────── -->
+  <section aria-labelledby="split-heading">
+    <div class="container">
+      <div class="section-header">
+        <div class="chip">Built for real life</div>
+        <h2 id="split-heading">One wallet. <span class="accent-text">Two ways to use it.</span></h2>
+      </div>
+      <div class="tier-grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+        <div class="poster-card fade-up stagger-1">
+          <img class="media-fill" src="/images/4_PERSONAL_POSTER_CARD_HOME.png" alt="" aria-hidden="true" />
+          <div class="poster-scrim" aria-hidden="true"></div>
+          <div class="poster-content">
+            <h3><span class="icon-inline"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>Personal</h3>
+            <p class="tier-rate">Spend, save and get rewarded</p>
+            <a href="/personal.html" class="btn btn-sm">Explore Personal →</a>
+          </div>
         </div>
-        <div class="fade-up stagger-2">
-          <div class="stat-value gradient-text">&lt;30s</div>
-          <div class="stat-label">Average transfer time</div>
-        </div>
-        <div class="fade-up stagger-3">
-          <div class="stat-value gradient-text">99.98%</div>
-          <div class="stat-label">Platform uptime</div>
-        </div>
-        <div class="fade-up stagger-4">
-          <div class="stat-value gradient-text">0</div>
-          <div class="stat-label">Hidden fees</div>
+        <div class="poster-card fade-up stagger-2">
+          <img class="media-fill" src="/images/5_BUSINESS_POSTER_HOME.png" alt="" aria-hidden="true" />
+          <div class="poster-scrim" aria-hidden="true"></div>
+          <div class="poster-content">
+            <h3><span class="icon-inline"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="5" y="4" width="14" height="17" rx="1" stroke="currentColor" stroke-width="1.8"/><path d="M9 8h.01M9 12h.01M9 16h.01M15 8h.01M15 12h.01M15 16h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>Business</h3>
+            <p class="tier-rate">A named account, not a shared risk</p>
+            <a href="/business.html" class="btn btn-sm">Explore Business →</a>
+          </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- ─── Benefits ─────────────────────────────────────────────────── -->
-  <section id="benefits" aria-labelledby="benefits-heading">
+  <!-- ─── Feature showcases ───────────────────────────────────────────── -->
+  <section id="features" aria-labelledby="features-heading">
     <div class="container">
       <div class="section-header">
         <div class="chip">Why Lifestyle.Money</div>
-        <h2 id="benefits-heading">Built different.<br /><span class="gradient-text">For good reason.</span></h2>
-        <p>We designed every feature around real people with real financial lives — not around legacy systems built decades ago.</p>
+        <h2 id="features-heading">Built different. <span class="accent-text">On purpose.</span></h2>
       </div>
-      <div class="benefits-grid">
-        <div class="benefit-card fade-up stagger-1">
-          <div class="benefit-icon" aria-hidden="true">⚡</div>
-          <h3>Instant Payments</h3>
-          <p>Send and receive money in seconds, not days. Powered by Faster Payments and open banking infrastructure — available 24/7, 365 days a year.</p>
-        </div>
-        <div class="benefit-card fade-up stagger-2">
-          <div class="benefit-icon" aria-hidden="true">🔎</div>
-          <h3>Radical Transparency</h3>
-          <p>See every fee before you confirm. No surprise charges, no small print. Your money, fully accounted for at every step.</p>
-        </div>
-        <div class="benefit-card fade-up stagger-3">
-          <div class="benefit-icon" aria-hidden="true">🌍</div>
-          <h3>Send Anywhere</h3>
-          <p>Domestic and international transfers with real exchange rates. No hidden FX markups — what you see is what the recipient gets.</p>
-        </div>
-        <div class="benefit-card fade-up stagger-1">
-          <div class="benefit-icon" aria-hidden="true">📊</div>
-          <h3>Smart Spending Insights</h3>
-          <p>Categorised spending, monthly summaries, and real-time notifications. Understand your money without needing to be a finance expert.</p>
-        </div>
-        <div class="benefit-card fade-up stagger-2">
-          <div class="benefit-icon" aria-hidden="true">🏢</div>
-          <h3>Personal & Business</h3>
-          <p>One platform for your personal wallet and your business account. Bulk payment tools, approval workflows, and team controls built in.</p>
-        </div>
-        <div class="benefit-card fade-up stagger-3">
-          <div class="benefit-icon" aria-hidden="true">🤝</div>
-          <h3>Banking Without Barriers</h3>
-          <p>We believe everyone deserves access to modern financial tools. No unnecessary gatekeeping — just straightforward, inclusive banking.</p>
-        </div>
-      </div>
-    </div>
-  </section>
 
-  <!-- ─── Feature Showcase 1: Insights ─────────────────────────────── -->
-  <section class="showcase" id="features">
-    <div class="container">
       <div class="showcase-grid">
         <div class="showcase-content fade-up">
-          <div class="chip">Smart Insights</div>
-          <h2>Know exactly where your money goes</h2>
-          <p>Automatic categorisation, visual spending breakdowns, and monthly budget tools — without having to do any admin yourself.</p>
-          <div class="feature-list">
-            <div class="feature-item">
-              <div class="feature-check" aria-hidden="true">✓</div>
-              Auto-categorised transactions
-            </div>
-            <div class="feature-item">
-              <div class="feature-check" aria-hidden="true">✓</div>
-              Custom spending limits & alerts
-            </div>
-            <div class="feature-item">
-              <div class="feature-check" aria-hidden="true">✓</div>
-              Monthly & annual trend reports
-            </div>
-            <div class="feature-item">
-              <div class="feature-check" aria-hidden="true">✓</div>
-              Export to CSV or PDF
-            </div>
-          </div>
-          <a href="#join" class="btn-primary">Get started free</a>
+          <div class="chip">Multi-currency</div>
+          <h3>More than currency. A whole wallet.</h3>
+          <p>Hold GBP, EUR and USD side by side, plus crypto and gold — convert at the live rate with nothing hidden in the exchange.</p>
         </div>
         <div class="showcase-visual fade-up stagger-2" aria-hidden="true">
-          <div class="visual-card">
-            <div class="visual-header">
-              <span class="visual-title">March spending</span>
-              <span class="visual-badge">↓ 8% vs Feb</span>
-            </div>
-            <div class="visual-body">
-              <div class="bar-chart">
-                <div class="bar" style="height:55%"></div>
-                <div class="bar" style="height:40%"></div>
-                <div class="bar" style="height:70%"></div>
-                <div class="bar" style="height:45%"></div>
-                <div class="bar active" style="height:60%"></div>
-                <div class="bar" style="height:30%"></div>
-                <div class="bar" style="height:50%"></div>
-              </div>
-              <div class="bar-labels">
-                <span class="bar-label">Mon</span>
-                <span class="bar-label">Tue</span>
-                <span class="bar-label">Wed</span>
-                <span class="bar-label">Thu</span>
-                <span class="bar-label">Fri</span>
-                <span class="bar-label">Sat</span>
-                <span class="bar-label">Sun</span>
-              </div>
-              <div style="margin-top:1.5rem">
-                <div class="spend-row">
-                  <div class="spend-cat">
-                    <div class="spend-dot" style="background:#7c3aed"></div>
-                    Housing
-                  </div>
-                  <div class="spend-bar-wrap"><div class="spend-bar-fill" style="width:70%"></div></div>
-                  <div class="spend-val">£850</div>
-                </div>
-                <div class="spend-row">
-                  <div class="spend-cat">
-                    <div class="spend-dot" style="background:#06b6d4"></div>
-                    Groceries
-                  </div>
-                  <div class="spend-bar-wrap"><div class="spend-bar-fill" style="width:45%"></div></div>
-                  <div class="spend-val">£320</div>
-                </div>
-                <div class="spend-row">
-                  <div class="spend-cat">
-                    <div class="spend-dot" style="background:#a855f7"></div>
-                    Transport
-                  </div>
-                  <div class="spend-bar-wrap"><div class="spend-bar-fill" style="width:30%"></div></div>
-                  <div class="spend-val">£180</div>
-                </div>
+          <div class="device-frame">
+            <div class="device-notch"></div>
+            <div class="device-screen">
+              <div class="panel">
+                <div class="panel-header"><span class="panel-title">Convert</span><span class="panel-badge mint">Live rate</span></div>
+                <div class="fx-row"><div class="fx-flag">🇬🇧</div><div class="fx-info"><div class="fx-cur">From GBP</div><div class="fx-amt">£1,000.00</div></div></div>
+                <div class="fx-row"><div class="fx-flag">🇪🇺</div><div class="fx-info"><div class="fx-cur">To EUR</div><div class="fx-amt">€1,170.00</div></div></div>
+                <div class="fx-rate">1 GBP = 1.17 EUR · no conversion fee</div>
               </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
-  </section>
 
-  <!-- ─── Feature Showcase 2: Payments ─────────────────────────────── -->
-  <section class="showcase" style="border-top: none;">
-    <div class="container">
       <div class="showcase-grid reverse">
-        <div class="showcase-visual fade-up" aria-hidden="true">
-          <div class="visual-card">
-            <div class="visual-header">
-              <span class="visual-title">Recent transfers</span>
-              <span class="visual-badge">All complete</span>
-            </div>
-            <div class="visual-body">
-              <div class="payment-list">
-                <div class="payment-row">
-                  <div class="payment-avatar">SA</div>
-                  <div class="payment-info">
-                    <div class="payment-name">Sarah A.</div>
-                    <div class="payment-time">Today, 09:14</div>
-                  </div>
-                  <div>
-                    <div class="payment-amount">£250.00</div>
-                    <div class="payment-status status-sent">Sent</div>
-                  </div>
-                </div>
-                <div class="payment-row">
-                  <div class="payment-avatar">JK</div>
-                  <div class="payment-info">
-                    <div class="payment-name">James K.</div>
-                    <div class="payment-time">Yesterday, 17:32</div>
-                  </div>
-                  <div>
-                    <div class="payment-amount">£1,400.00</div>
-                    <div class="payment-status status-sent">Sent</div>
-                  </div>
-                </div>
-                <div class="payment-row">
-                  <div class="payment-avatar">MC</div>
-                  <div class="payment-info">
-                    <div class="payment-name">Maria C.</div>
-                    <div class="payment-time">Mon 17 Mar</div>
-                  </div>
-                  <div>
-                    <div class="payment-amount">£620.00</div>
-                    <div class="payment-status status-pending">Pending</div>
-                  </div>
-                </div>
+        <div class="showcase-content fade-up">
+          <div class="chip">Loyalty</div>
+          <h3>Rewards that land back in your wallet.</h3>
+          <p>Earn points on every spend, automatically, and redeem them straight as wallet balance — not vouchers you'll never use.</p>
+        </div>
+        <div class="showcase-visual fade-up stagger-2" aria-hidden="true">
+          <div class="device-frame">
+            <div class="device-notch"></div>
+            <div class="device-screen">
+              <div class="panel">
+                <div class="panel-header"><span class="panel-title">Loyalty</span><span class="panel-badge flame">Gold tier</span></div>
+                <div class="tier-progress-row"><span class="cur-tier">12,480 pts</span><span class="next-tier">7,520 to Platinum</span></div>
+                <div class="progress-track"><div class="progress-fill" style="width:62%"></div></div>
+                <div class="tier-badges"><div class="tier-badge">Bronze</div><div class="tier-badge">Silver</div><div class="tier-badge active">Gold</div><div class="tier-badge">Platinum</div></div>
               </div>
             </div>
           </div>
         </div>
-        <div class="showcase-content fade-up stagger-2">
-          <div class="chip">Payments</div>
-          <h2>Pay anyone, anywhere, instantly</h2>
-          <p>Domestic bank transfers, international payments, and bulk payroll — all from one clean interface with no per-transaction surprises.</p>
-          <div class="feature-list">
-            <div class="feature-item">
-              <div class="feature-check" aria-hidden="true">✓</div>
-              Faster Payments (UK, 24/7)
-            </div>
-            <div class="feature-item">
-              <div class="feature-check" aria-hidden="true">✓</div>
-              International SWIFT & SEPA transfers
-            </div>
-            <div class="feature-item">
-              <div class="feature-check" aria-hidden="true">✓</div>
-              Bulk payment uploads (CSV / Excel)
-            </div>
-            <div class="feature-item">
-              <div class="feature-check" aria-hidden="true">✓</div>
-              Real-time payment tracking
+      </div>
+
+      <div class="showcase-grid">
+        <div class="showcase-content fade-up">
+          <div class="chip">AI fraud prevention</div>
+          <h3>Risk-scored before money moves.</h3>
+          <p>Structuring, velocity spikes and account takeover attempts are caught in real time, not after the fact.</p>
+        </div>
+        <div class="showcase-visual fade-up stagger-2" aria-hidden="true">
+          <div class="device-frame">
+            <div class="device-notch"></div>
+            <div class="device-screen">
+              <div class="panel">
+                <div class="panel-header"><span class="panel-title">Risk monitor</span><span class="panel-badge mint">Live</span></div>
+                <div class="risk-row"><span class="risk-dot low"></span><div class="risk-info"><div class="risk-name">Transfer — Sarah A.</div><div class="risk-meta">£250</div></div><span class="risk-score low">Low</span></div>
+                <div class="risk-row"><span class="risk-dot mid"></span><div class="risk-info"><div class="risk-name">New device login</div><div class="risk-meta">Unrecognised</div></div><span class="risk-score mid">Review</span></div>
+                <div class="risk-row"><span class="risk-dot low"></span><div class="risk-info"><div class="risk-name">Card payment</div><div class="risk-meta">£4.20</div></div><span class="risk-score low">Low</span></div>
+              </div>
             </div>
           </div>
-          <a href="#join" class="btn-primary">Get started free</a>
+        </div>
+      </div>
+
+      <div class="showcase-grid reverse">
+        <div class="showcase-content fade-up">
+          <div class="chip">Age verification</div>
+          <h3>Verified once. Works everywhere.</h3>
+          <p>Complete identity and age verification once in the app. Any business with age-restricted products — bars, gaming, adult content platforms — can confirm you're old enough automatically, with no ID checks at the till.</p>
+        </div>
+        <div class="showcase-visual fade-up stagger-2" aria-hidden="true">
+          <div class="device-frame">
+            <div class="device-notch"></div>
+            <div class="device-screen">
+              <div class="panel">
+                <div class="panel-header"><span class="panel-title">Age check</span><span class="panel-badge mint">18+</span></div>
+                <div class="risk-row"><span class="risk-dot low"></span><div class="risk-info"><div class="risk-name">The End Club</div><div class="risk-meta">Entry, tonight</div></div><span class="risk-score low">Verified</span></div>
+                <div class="risk-row"><span class="risk-dot low"></span><div class="risk-info"><div class="risk-name">Online store — 18+ item</div><div class="risk-meta">Checkout</div></div><span class="risk-score low">Verified</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="showcase-grid">
+        <div class="showcase-content fade-up">
+          <div class="chip">In-wallet marketing</div>
+          <h3>Offers that find you, not the other way round.</h3>
+          <p>Approved partner businesses can place offers directly inside your wallet — matched to your loyalty tier, so you only see deals that are actually relevant to you.</p>
+        </div>
+        <div class="showcase-visual fade-up stagger-2" aria-hidden="true">
+          <div class="device-frame">
+            <div class="device-notch"></div>
+            <div class="device-screen">
+              <div class="panel">
+                <div class="panel-header"><span class="panel-title">Nearby partners</span><span class="panel-badge flame">Central London</span></div>
+                <div class="map-visual">
+                  <div class="map-pin" style="top:32%;left:24%">
+                    <svg width="20" height="24" viewBox="0 0 24 28" fill="none"><path d="M12 27S2 16.6 2 10a10 10 0 1120 0c0 6.6-10 17-10 17z" fill="#FF6B3D"/><circle cx="12" cy="10" r="4" fill="#fff"/></svg>
+                    <span class="map-pin-label">The Daily Grind</span>
+                  </div>
+                  <div class="map-pin" style="top:58%;left:62%">
+                    <svg width="20" height="24" viewBox="0 0 24 28" fill="none"><path d="M12 27S2 16.6 2 10a10 10 0 1120 0c0 6.6-10 17-10 17z" fill="#FF6B3D"/><circle cx="12" cy="10" r="4" fill="#fff"/></svg>
+                    <span class="map-pin-label">Record Shop</span>
+                  </div>
+                  <div class="map-pin" style="top:24%;left:75%">
+                    <svg width="20" height="24" viewBox="0 0 24 28" fill="none"><path d="M12 27S2 16.6 2 10a10 10 0 1120 0c0 6.6-10 17-10 17z" fill="#FF6B3D"/><circle cx="12" cy="10" r="4" fill="#fff"/></svg>
+                    <span class="map-pin-label">The End Club</span>
+                  </div>
+                  <div class="map-pin" style="top:72%;left:32%">
+                    <svg width="20" height="24" viewBox="0 0 24 28" fill="none"><path d="M12 27S2 16.6 2 10a10 10 0 1120 0c0 6.6-10 17-10 17z" fill="#FF6B3D"/><circle cx="12" cy="10" r="4" fill="#fff"/></svg>
+                    <span class="map-pin-label">Vintage Clothing</span>
+                  </div>
+                </div>
+                <div class="fx-rate">12 partner businesses accepting Lifestyle.Money nearby</div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- ─── How it works ─────────────────────────────────────────────── -->
-  <section id="how-it-works" aria-labelledby="hiw-heading">
+  <!-- ─── Bold statement — full-bleed duotone photo ────────────────────── -->
+  <section>
+    <div class="container">
+      <div class="media-section fade-up">
+        <img class="media-fill" src="/images/6_DECLINED_BY_BANK.png" alt="" style="object-position:50% 25%" aria-hidden="true" />
+        <div class="band-tint" aria-hidden="true"></div>
+        <div class="media-content">
+          <div class="chip">No judgement</div>
+          <h2 id="statement-heading">Declined by your bank?<br /><span class="accent-text">That's exactly why we exist.</span></h2>
+          <p>We built the compliance and fraud tooling to say yes where mainstream banks say no — without cutting corners.</p>
+          <div class="statement-tags">
+            <span>Creator &amp; adult content</span><span>Gaming &amp; iGaming</span><span>CBD &amp; wellness</span><span>Nightlife</span><span>Sole traders</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── Sectors ─────────────────────────────────────────────────────── -->
+  <section id="sectors" aria-labelledby="sectors-heading">
+    <div class="container">
+      <div class="sector-intro">
+        <div class="chip">Who we serve</div>
+        <h2 id="sectors-heading">Named accounts for the sectors <span class="accent-text">others won't touch</span></h2>
+      </div>
+      <div class="pill-row fade-up">
+        <span class="pill-tag"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="3" y="6" width="13" height="12" rx="1.5" stroke="currentColor" stroke-width="1.8"/><path d="M16 10l5-3v10l-5-3" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Creator &amp; adult content platforms</span>
+        <span class="pill-tag"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="3" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="9" r="1.3" fill="currentColor"/><circle cx="15" cy="9" r="1.3" fill="currentColor"/><circle cx="9" cy="15" r="1.3" fill="currentColor"/><circle cx="15" cy="15" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg>Gaming &amp; iGaming</span>
+        <span class="pill-tag"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M5 19c8-1 13-6 14-14-8 1-13 6-14 14z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 19c2-4 5-7 9-9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>CBD &amp; wellness</span>
+        <span class="pill-tag"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 4h16l-8 9-8-9z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 13v6M8 19h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Hospitality &amp; nightlife</span>
+        <span class="pill-tag"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="3" y="8" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M9 8V6a2 2 0 012-2h2a2 2 0 012 2v2" stroke="currentColor" stroke-width="1.8"/><path d="M3 13h18" stroke="currentColor" stroke-width="1.8"/></svg>Sole traders &amp; freelancers</span>
+        <span class="pill-tag"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6 8h12l-1 12H7L6 8z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 8V6a3 3 0 016 0v2" stroke="currentColor" stroke-width="1.8"/></svg>Independent retail</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── Security section ───────────────────────────────────────────── -->
+  <section class="dark-section" id="security" aria-labelledby="security-heading">
     <div class="container">
       <div class="section-header">
-        <div class="chip">How it works</div>
-        <h2 id="hiw-heading">Up and running <span class="gradient-text">in minutes</span></h2>
-        <p>We've removed every unnecessary step between you and your money being where it needs to be.</p>
+        <div class="chip">Security &amp; compliance</div>
+        <h2 id="security-heading">Serious about risk, <span class="accent-text">so you don't have to be</span></h2>
       </div>
-      <div class="steps">
-        <div class="step fade-up stagger-1">
-          <div class="step-num" aria-hidden="true">1</div>
-          <h3>Apply online</h3>
-          <p>Complete our simple application in under 5 minutes. No branch visit, no paperwork, no waiting.</p>
-        </div>
-        <div class="step fade-up stagger-2">
-          <div class="step-num" aria-hidden="true">2</div>
-          <h3>Verify your identity</h3>
-          <p>Quick, secure ID verification using your phone. Our process is fully compliant and takes seconds.</p>
-        </div>
-        <div class="step fade-up stagger-3">
-          <div class="step-num" aria-hidden="true">3</div>
-          <h3>Fund your account</h3>
-          <p>Add money instantly via bank transfer. Your account details are available the moment you're approved.</p>
-        </div>
-        <div class="step fade-up stagger-4">
-          <div class="step-num" aria-hidden="true">4</div>
-          <h3>Start sending</h3>
-          <p>Pay, receive, and manage your money from day one. Everything in one place, always at your fingertips.</p>
-        </div>
+      <div class="bento-grid" style="grid-template-columns:repeat(3,1fr)">
+        <div class="bento-tile fade-up stagger-1"><div class="bento-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="7" y="7" width="10" height="10" rx="1.5" stroke="currentColor" stroke-width="1.8"/><path d="M9 7V4M15 7V4M9 20v-3M15 20v-3M7 9H4M7 15H4M20 9h-3M20 15h-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div><h3>AI risk scoring</h3></div>
+        <div class="bento-tile fade-up stagger-2"><div class="bento-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.8"/><circle cx="8.5" cy="11" r="2" stroke="currentColor" stroke-width="1.8"/><path d="M6 16c.4-1.4 1.7-2.2 2.5-2.2s2.1.8 2.5 2.2M14 10h4M14 14h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div><h3>Identity &amp; age verification</h3></div>
+        <div class="bento-tile fade-up stagger-3"><div class="bento-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 10l8-5 8 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><rect x="5" y="10" width="14" height="8" stroke="currentColor" stroke-width="1.8"/><path d="M3 19h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div><h3>Business verification</h3></div>
       </div>
     </div>
   </section>
 
-  <!-- ─── Trust & Security ──────────────────────────────────────────── -->
-  <section class="trust-section" id="security" aria-labelledby="security-heading">
-    <div class="container">
-      <div class="section-header">
-        <div class="chip">Security & Trust</div>
-        <h2 id="security-heading">Your money is <span class="gradient-text">safe with us</span></h2>
-        <p>We've built security into every layer of the platform — because trust isn't a feature, it's the foundation.</p>
-      </div>
-      <div class="trust-grid">
-        <div class="trust-card fade-up stagger-1">
-          <div class="trust-icon" aria-hidden="true">🏛️</div>
-          <h4>FCA Regulated</h4>
-          <p>Fully authorised and regulated by the Financial Conduct Authority. Reference number available on request.</p>
-        </div>
-        <div class="trust-card fade-up stagger-2">
-          <div class="trust-icon" aria-hidden="true">🔐</div>
-          <h4>256-bit Encryption</h4>
-          <p>All data in transit and at rest is protected with bank-grade AES-256 encryption. Industry standard, always on.</p>
-        </div>
-        <div class="trust-card fade-up stagger-3">
-          <div class="trust-icon" aria-hidden="true">🛡️</div>
-          <h4>FSCS Protected</h4>
-          <p>Eligible deposits protected up to £85,000 by the Financial Services Compensation Scheme.</p>
-        </div>
-        <div class="trust-card fade-up stagger-4">
-          <div class="trust-icon" aria-hidden="true">👁️</div>
-          <h4>Fraud Monitoring</h4>
-          <p>24/7 automated fraud detection with real-time alerts. Unusual activity is flagged and acted on immediately.</p>
-        </div>
-        <div class="trust-card fade-up stagger-1">
-          <div class="trust-icon" aria-hidden="true">🔑</div>
-          <h4>Biometric Auth</h4>
-          <p>Face ID, fingerprint, or PIN — your choice. Multi-factor authentication on every sensitive action.</p>
-        </div>
-        <div class="trust-card fade-up stagger-2">
-          <div class="trust-icon" aria-hidden="true">📋</div>
-          <h4>Full Compliance</h4>
-          <p>GDPR compliant, PCI DSS certified, and subject to regular independent security audits.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ─── Testimonials ──────────────────────────────────────────────── -->
-  <section aria-labelledby="testimonials-heading">
-    <div class="container">
-      <div class="section-header">
-        <div class="chip">Early Access</div>
-        <h2 id="testimonials-heading">Trusted by our <span class="gradient-text">early community</span></h2>
-        <p>Here's what people from our beta programme are saying.</p>
-      </div>
-      <div class="testimonials-grid">
-        <div class="testimonial-card fade-up stagger-1">
-          <div class="stars" aria-label="5 stars">★★★★★</div>
-          <p class="testimonial-text">"Finally a financial platform that doesn't make me feel like a second-class citizen. Payments go through immediately and the app is genuinely beautiful."</p>
-          <div class="testimonial-author">
-            <div class="payment-avatar" aria-hidden="true">DM</div>
-            <div>
-              <div class="author-name">Daniel M.</div>
-              <div class="author-role">Freelance Creative Director</div>
-            </div>
-          </div>
-        </div>
-        <div class="testimonial-card fade-up stagger-2">
-          <div class="stars" aria-label="5 stars">★★★★★</div>
-          <p class="testimonial-text">"The bulk payment tool alone has saved my team hours every week. Clean UI, instant confirmations, and actual human support when I needed it."</p>
-          <div class="testimonial-author">
-            <div class="payment-avatar" aria-hidden="true">PK</div>
-            <div>
-              <div class="author-name">Priya K.</div>
-              <div class="author-role">Operations Manager, Digital Agency</div>
-            </div>
-          </div>
-        </div>
-        <div class="testimonial-card fade-up stagger-3">
-          <div class="stars" aria-label="5 stars">★★★★★</div>
-          <p class="testimonial-text">"Transferred £15,000 across two accounts in under a minute. No flags, no delays, no questions. That's what modern banking should feel like."</p>
-          <div class="testimonial-author">
-            <div class="payment-avatar" aria-hidden="true">RT</div>
-            <div>
-              <div class="author-name">Ryan T.</div>
-              <div class="author-role">Independent Business Owner</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ─── CTA ───────────────────────────────────────────────────────── -->
-  <section class="cta-banner" id="join" aria-labelledby="cta-heading">
-    <div class="cta-glow" aria-hidden="true"></div>
+  <!-- ─── CTA ─────────────────────────────────────────────────────────── -->
+  <section class="bold-band cta-banner" aria-labelledby="cta-heading">
     <div class="container">
       <div class="cta-inner">
-        <div class="chip" style="margin-bottom:1.5rem">Limited early access</div>
-        <h2 id="cta-heading">Ready to bank on <span class="gradient-text">your terms?</span></h2>
-        <p>Join thousands of people on the early access waitlist. We're onboarding in batches — secure your spot today.</p>
-        <div class="waitlist-form" role="form" aria-label="Waitlist signup">
-          <label for="email-input" class="sr-only">Your email address</label>
-          <input
-            id="email-input"
-            class="waitlist-input"
-            type="email"
-            placeholder="Your email address"
-            autocomplete="email"
-            aria-label="Email address for early access"
-          />
-          <button class="btn-primary" type="submit" onclick="handleWaitlist(event)">
-            Join Waitlist
-          </button>
+        <div class="chip" style="margin-bottom:1.5rem">Early access</div>
+        <h2 id="cta-heading">Ready for banking that <span class="accent-text">fits your lifestyle?</span></h2>
+        <p>Join the waitlist — for your personal wallet, your business, or both.</p>
+        <div class="cta-actions">
+          <a href="https://waitlist.lifestyle.money" class="btn btn-brass">Join the Waitlist</a>
+          <a href="/business.html" class="btn btn-outline-ivory">I'm a business →</a>
         </div>
-        <p style="font-size:0.8rem;color:var(--text-muted);margin-top:1rem">
-          No spam. Unsubscribe any time. We'll only email you about your account.
-        </p>
       </div>
     </div>
   </section>
 
-  <!-- ─── Footer ───────────────────────────────────────────────────── -->
+  <!-- ─── Footer ──────────────────────────────────────────────────────── -->
   <footer>
     <div class="container">
       <div class="footer-inner">
         <div class="footer-brand">
-          <h3>Lifestyle<span style="color:var(--text-secondary);font-weight:300">.</span>Money</h3>
-          <p>Modern financial services built for real life. Fast, transparent, and always on your side.</p>
+          <h3>Lifestyle<span style="color:var(--text-muted)">.</span>Money</h3>
+          <p>The payment solution for your lifestyle.</p>
         </div>
         <div class="footer-col">
           <h4>Product</h4>
           <ul>
-            <li><a href="#">Personal Account</a></li>
-            <li><a href="#">Business Account</a></li>
-            <li><a href="#">Payments</a></li>
-            <li><a href="#">Insights</a></li>
-            <li><a href="#">Security</a></li>
+            <li><a href="/personal.html">Personal Account</a></li>
+            <li><a href="/business.html">Business Account</a></li>
+            <li><a href="/#features">Features</a></li>
+            <li><a href="/#sectors">Who we serve</a></li>
           </ul>
         </div>
         <div class="footer-col">
           <h4>Company</h4>
           <ul>
-            <li><a href="#about">About Us</a></li>
-            <li><a href="#">Careers</a></li>
-            <li><a href="#">Press</a></li>
-            <li><a href="#">Blog</a></li>
-            <li><a href="#">Contact</a></li>
+            <li><a href="/#security">Security</a></li>
+            <li><a href="https://waitlist.lifestyle.money">Waitlist</a></li>
+            <li><a href="mailto:hello@lifestyle.money">Contact</a></li>
           </ul>
         </div>
         <div class="footer-col">
@@ -1511,71 +314,35 @@
             <li><a href="#">Privacy Policy</a></li>
             <li><a href="#">Terms of Service</a></li>
             <li><a href="#">Cookie Policy</a></li>
-            <li><a href="#">Complaints</a></li>
-            <li><a href="#">Regulatory Info</a></li>
           </ul>
         </div>
       </div>
       <div class="footer-bottom">
         <p class="footer-legal">
-          Lifestyle.Money is a trading name of Lifestyle Financial Services Ltd, registered in England &amp; Wales (Company No. 12345678). Authorised and regulated by the Financial Conduct Authority (FRN: 123456). Eligible deposits are protected by the Financial Services Compensation Scheme up to £85,000. Lifestyle.Money is not a bank — your money is held in safeguarded accounts with our banking partners.
+          Lifestyle.Money is currently in pre-launch development and is not yet accepting deposits or processing payments.
+          Lifestyle Money is not a bank; on launch, customer funds will be safeguarded via regulated banking partners.
         </p>
         <p class="footer-copy">© 2026 Lifestyle.Money</p>
       </div>
     </div>
   </footer>
 
-  <!-- Visually hidden utility for screen readers -->
-  <style>.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}</style>
+  <!-- ─── GDPR Cookie Banner ──────────────────────────────────────────── -->
+  <div id="cookie-banner" role="dialog" aria-label="Cookie consent" hidden>
+    <div class="cookie-inner">
+      <p class="cookie-text">
+        <strong>Your privacy matters.</strong>
+        We use cookies to operate this site and (with your consent) to analyse traffic.
+        Under <strong>UK GDPR</strong> and <strong>EU GDPR</strong> you can choose which cookies we set.
+        <a href="/privacy-policy.html">Privacy Policy</a> &middot; <a href="/cookie-policy.html">Cookie Policy</a>
+      </p>
+      <div class="cookie-actions">
+        <button id="cookie-accept">Accept all</button>
+        <button id="cookie-reject">Reject non-essential</button>
+      </div>
+    </div>
+  </div>
 
-  <script>
-    // ─── Nav scroll effect ───────────────────────────────────────────
-    const nav = document.getElementById('nav');
-    window.addEventListener('scroll', () => {
-      nav.classList.toggle('scrolled', window.scrollY > 40);
-    }, { passive: true });
-
-    // ─── Scroll-triggered fade-up animations ────────────────────────
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('visible');
-          observer.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
-
-    document.querySelectorAll('.fade-up').forEach(el => observer.observe(el));
-
-    // ─── Waitlist form ───────────────────────────────────────────────
-    function handleWaitlist(e) {
-      e.preventDefault();
-      const input = document.getElementById('email-input');
-      const email = input.value.trim();
-      if (!email || !email.includes('@')) {
-        input.style.borderColor = '#f87171';
-        input.focus();
-        return;
-      }
-      const btn = e.target;
-      btn.textContent = '✓ You\'re on the list!';
-      btn.style.background = 'linear-gradient(135deg, #16a34a, #15803d)';
-      btn.disabled = true;
-      input.disabled = true;
-      input.value = email;
-    }
-
-    // ─── Smooth anchor scroll ────────────────────────────────────────
-    document.querySelectorAll('a[href^="#"]').forEach(link => {
-      link.addEventListener('click', (e) => {
-        const target = document.querySelector(link.getAttribute('href'));
-        if (target) {
-          e.preventDefault();
-          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      });
-    });
-  </script>
-
+  <script src="/holding.js"></script>
 </body>
 </html>
