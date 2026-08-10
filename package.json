@@ -7,8 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "setup:hubspot": "node scripts/setup-hubspot-properties.js",
-    "setup:hubspot:outreach": "node scripts/setup-hubspot-outreach-properties.js"
+    "setup:hubspot": "node scripts/setup-hubspot-properties.js"
   },
   "dependencies": {
     "@hubspot/api-client": "^11.0.0",

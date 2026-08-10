@@ -7,9 +7,11 @@ import {
   Check,
   X,
   Ban,
-  UploadCloud,
+  Download,
+  Copy,
   ExternalLink,
   Mail,
+  Link2,
   Users,
   ShieldAlert,
   Loader2,
@@ -19,7 +21,6 @@ import type { CreatorProspect, ProspectStatus, OutreachPlatform } from '@/types/
 const STATUS_TABS: { key: ProspectStatus; label: string }[] = [
   { key: 'pending_review', label: 'Pending Review' },
   { key: 'approved', label: 'Approved' },
-  { key: 'synced', label: 'Synced' },
   { key: 'rejected', label: 'Rejected' },
   { key: 'suppressed', label: 'Suppressed' },
 ];
@@ -30,13 +31,21 @@ function scoreColour(score: number): string {
   return 'bg-slate-500/20 text-slate-400';
 }
 
+async function copy(text: string, label: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast.success(`${label} copied`);
+  } catch {
+    toast.error('Copy failed');
+  }
+}
+
 export default function OutreachPage() {
   const [tab, setTab] = useState<ProspectStatus>('pending_review');
   const [prospects, setProspects] = useState<CreatorProspect[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [syncing, setSyncing] = useState(false);
 
   // Discovery form
   const [platform, setPlatform] = useState<OutreachPlatform>('instagram');
@@ -118,28 +127,6 @@ export default function OutreachPage() {
     }
   }
 
-  async function syncApproved() {
-    setSyncing(true);
-    try {
-      const res = await fetch('/api/admin/outreach/sync', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Sync failed');
-      toast.success(
-        `Synced ${data.synced} to HubSpot · ${data.skippedNoContact} no-contact · ${data.skippedSuppressed} suppressed`,
-      );
-      if (data.errors?.length) toast.error(data.errors[0]);
-      load();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Sync failed');
-    } finally {
-      setSyncing(false);
-    }
-  }
-
   return (
     <div className="max-w-6xl mx-auto">
       {/* Header */}
@@ -147,19 +134,18 @@ export default function OutreachPage() {
         <div>
           <h1 className="text-2xl font-bold text-white">Creator Outreach</h1>
           <p className="text-slate-400 text-sm mt-1">
-            Discover adult-sector creators from public profiles, review, and sync approved
-            prospects to HubSpot for compliant B2B outreach.
+            Discover adult-sector creators from public profiles, review them, and get a tracked
+            waitlist link + public contact for each approved creator to reach out personally.
           </p>
         </div>
         {tab === 'approved' && (
-          <button
-            onClick={syncApproved}
-            disabled={syncing}
-            className="flex items-center gap-2 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-900 font-semibold text-sm px-4 py-2.5 rounded-lg transition"
+          <a
+            href="/api/admin/outreach/export?status=approved"
+            className="flex items-center gap-2 bg-amber-500 hover:bg-amber-400 text-slate-900 font-semibold text-sm px-4 py-2.5 rounded-lg transition"
           >
-            {syncing ? <Loader2 size={16} className="animate-spin" /> : <UploadCloud size={16} />}
-            Sync approved → HubSpot
-          </button>
+            <Download size={16} />
+            Export approved (CSV)
+          </a>
         )}
       </div>
 
@@ -167,11 +153,11 @@ export default function OutreachPage() {
       <div className="flex gap-3 bg-blue-500/10 border border-blue-500/30 rounded-lg p-4 mb-6">
         <ShieldAlert size={18} className="text-blue-400 shrink-0 mt-0.5" />
         <p className="text-xs text-blue-200/90 leading-relaxed">
-          <strong>Compliance gate:</strong> discovery only builds a review queue — nobody is
-          contacted here. Prospects are creators treated as businesses (legitimate-interest B2B,
-          documented in <code>docs/outreach/LIA.md</code>). Only approved prospects with a public
-          business contact are synced; opt-outs go on the suppression list and are never contacted
-          again. Fans are never scraped — they join only via a creator&apos;s referral link.
+          <strong>The app never sends anything.</strong> Discovery only builds a review queue.
+          Approved creators get a tracked waitlist link + their public contact so a human can reach
+          out — low volume, personalised, on the channel the creator invited. No cold email, no
+          automated DMs. Opt-outs go on the suppression list and are never contacted again. Fans are
+          never scraped — they join only via a creator&apos;s referral link.
         </p>
       </div>
 
@@ -296,9 +282,13 @@ export default function OutreachPage() {
                     </span>
                   )}
                   {p.businessEmail ? (
-                    <span className="flex items-center gap-1 text-emerald-400">
-                      <Mail size={12} /> {p.businessEmail}
-                    </span>
+                    <button
+                      onClick={() => copy(p.businessEmail!, 'Email')}
+                      className="flex items-center gap-1 text-emerald-400 hover:text-emerald-300"
+                      title="Copy email"
+                    >
+                      <Mail size={12} /> {p.businessEmail} <Copy size={11} />
+                    </button>
                   ) : p.hasBusinessContact ? (
                     <span className="text-amber-400">Public link only</span>
                   ) : (
@@ -307,15 +297,41 @@ export default function OutreachPage() {
                   {p.sourceTerm && <span className="text-slate-600">#{p.sourceTerm}</span>}
                 </div>
 
+                {p.externalLinks && p.externalLinks.length > 0 && (
+                  <div className="flex items-center gap-2 mt-1.5 text-xs text-slate-500 flex-wrap">
+                    <Link2 size={12} />
+                    {p.externalLinks.map((l) => (
+                      <a
+                        key={l}
+                        href={l}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="hover:text-amber-400 underline underline-offset-2 truncate max-w-[220px]"
+                      >
+                        {l.replace(/^https?:\/\//, '')}
+                      </a>
+                    ))}
+                  </div>
+                )}
+
                 {p.bio && (
                   <p className="text-slate-400 text-xs mt-2 line-clamp-2">{p.bio}</p>
                 )}
 
-                {p.hubspotContactId && (
-                  <p className="text-xs text-emerald-400/80 mt-2">
-                    Synced to HubSpot ({p.hubspotContactId})
-                  </p>
+                {/* Approved: show the tracked waitlist link to share manually */}
+                {p.status === 'approved' && p.waitlistLink && (
+                  <div className="mt-3 flex items-center gap-2 bg-slate-800/60 border border-slate-700 rounded-lg px-3 py-2">
+                    <Link2 size={13} className="text-amber-400 shrink-0" />
+                    <span className="text-xs text-slate-300 truncate flex-1">{p.waitlistLink}</span>
+                    <button
+                      onClick={() => copy(p.waitlistLink!, 'Waitlist link')}
+                      className="flex items-center gap-1 text-xs text-amber-400 hover:text-amber-300 shrink-0"
+                    >
+                      <Copy size={12} /> Copy
+                    </button>
+                  </div>
                 )}
+
                 {p.rejectionReason && (
                   <p className="text-xs text-slate-500 mt-2">Note: {p.rejectionReason}</p>
                 )}

@@ -7,6 +7,7 @@ import {
   saveSuppressionEntry,
 } from '@/lib/outreach-db';
 import { v4 as uuid } from 'uuid';
+import { buildWaitlistLink } from '@/lib/outreach/waitlist';
 import type { ProspectStatus } from '@/types/outreach';
 
 export const dynamic = 'force-dynamic';
@@ -75,6 +76,8 @@ export async function PATCH(req: NextRequest) {
       prospect.status = 'approved';
       prospect.reviewedBy = reviewer;
       prospect.reviewedAt = now;
+      // Generate the tracked waitlist link for manual, human outreach.
+      prospect.waitlistLink = buildWaitlistLink(prospect);
       break;
 
     case 'reject':

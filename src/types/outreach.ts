@@ -5,20 +5,21 @@
  *  • We only build prospect lists of CREATORS operating as a business, from
  *    PUBLIC profile data. Fans are never scraped or cold-contacted — they are
  *    reached only via a creator's own referral link (KickoffLabs waitlist).
- *  • A human MUST review and approve every prospect before it reaches HubSpot.
- *    Discovery alone never contacts anyone.
- *  • Lawful basis for B2B outreach is legitimate interest, with a documented
- *    LIA (see docs/outreach/LIA.md) and an opt-out in every message. Prospects
- *    on the suppression list are never synced or contacted.
+ *  • A human MUST review and approve every prospect. The app NEVER sends
+ *    anything — no email, no DM. On approval it produces a tracked waitlist
+ *    link + the creator's public contact so a human can reach out personally,
+ *    low-volume, on the channel the creator invited.
+ *  • Lawful basis for any B2B outreach is legitimate interest, with a
+ *    documented LIA (see docs/outreach/LIA.md). Prospects on the suppression
+ *    list are never contacted.
  */
 
 export type OutreachPlatform = 'instagram' | 'x';
 
 export type ProspectStatus =
   | 'pending_review' // discovered, awaiting human approval
-  | 'approved'       // human-approved, ready to sync to HubSpot
+  | 'approved'       // human-approved: waitlist link generated, ready for manual outreach
   | 'rejected'       // human-rejected, kept for dedupe/audit
-  | 'synced'         // pushed to HubSpot as a contact
   | 'suppressed';    // opted out / must never be contacted
 
 /** Lawful basis recorded against a prospect (documents why we may contact them). */
@@ -56,8 +57,8 @@ export interface CreatorProspect {
   reviewedAt?: string;  // ISO
   rejectionReason?: string;
 
-  hubspotContactId?: string;
-  syncedAt?: string; // ISO
+  /** Tracked Lifestyle.money / KickoffLabs waitlist link, set on approval. */
+  waitlistLink?: string;
 
   notes?: string;
 }
