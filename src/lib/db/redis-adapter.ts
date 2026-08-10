@@ -21,6 +21,7 @@ const kv = new Redis({
 });
 import type { AffiliateProfile, AffiliateReferral, AffiliateCommission } from '@/types/affiliate';
 import type { WhitelistedPayee } from '@/types/compliance';
+import type { CreatorProspect, SuppressionEntry, OutreachPlatform } from '@/types/outreach';
 import {
   BusinessAccount,
   BulkPaymentBatch,
@@ -330,4 +331,65 @@ export async function deleteWhitelistedPayee(id: string, businessId: string): Pr
   await kv.del(`lm:biz:whitelist:${id}`);
   await kv.srem(`lm:biz:whitelists:${businessId}`, id);
   return true;
+}
+
+// ─── Creator Outreach: Prospects ──────────────────────────────────────────────
+// Key scheme:
+//   lm:outreach:prospect:{id}                 → CreatorProspect JSON
+//   lm:outreach:prospects                     → list of prospect ids (newest-first)
+//   lm:outreach:handle:{platform}:{handle}    → prospect id (dedupe index)
+
+export async function getOutreachProspects(): Promise<CreatorProspect[]> {
+  const ids = await kv.lrange<string>('lm:outreach:prospects', 0, 4999);
+  if (!ids || ids.length === 0) return [];
+  const items = await Promise.all(ids.map((id) => kv.get<CreatorProspect>(`lm:outreach:prospect:${id}`)));
+  return items.filter(Boolean) as CreatorProspect[];
+}
+
+export async function getOutreachProspectById(id: string): Promise<CreatorProspect | undefined> {
+  const p = await kv.get<CreatorProspect>(`lm:outreach:prospect:${id}`);
+  return p ?? undefined;
+}
+
+export async function getOutreachProspectByHandle(
+  platform: OutreachPlatform,
+  handle: string,
+): Promise<CreatorProspect | undefined> {
+  const h = handle.replace(/^@/, '').toLowerCase();
+  const id = await kv.get<string>(`lm:outreach:handle:${platform}:${h}`);
+  if (!id) return undefined;
+  return getOutreachProspectById(id);
+}
+
+export async function saveOutreachProspect(prospect: CreatorProspect): Promise<void> {
+  const key = `lm:outreach:prospect:${prospect.id}`;
+  const existing = await kv.get<CreatorProspect>(key);
+  await kv.set(key, prospect);
+  await kv.set(`lm:outreach:handle:${prospect.platform}:${prospect.handle}`, prospect.id);
+  if (!existing) await kv.lpush('lm:outreach:prospects', prospect.id);
+}
+
+// ─── Creator Outreach: Suppression list ───────────────────────────────────────
+// Key scheme:
+//   lm:outreach:suppress:{value}   → SuppressionEntry JSON
+//   lm:outreach:suppressions       → set of values
+
+export async function getSuppressionEntries(): Promise<SuppressionEntry[]> {
+  const values = await kv.smembers<string[]>('lm:outreach:suppressions');
+  if (!values || values.length === 0) return [];
+  const items = await Promise.all(values.map((v) => kv.get<SuppressionEntry>(`lm:outreach:suppress:${v}`)));
+  return (items.filter(Boolean) as SuppressionEntry[]).sort(
+    (a, b) => new Date(b.addedAt).getTime() - new Date(a.addedAt).getTime(),
+  );
+}
+
+export async function getSuppressionByValue(value: string): Promise<SuppressionEntry | undefined> {
+  const v = value.replace(/^@/, '').toLowerCase();
+  const e = await kv.get<SuppressionEntry>(`lm:outreach:suppress:${v}`);
+  return e ?? undefined;
+}
+
+export async function saveSuppressionEntry(entry: SuppressionEntry): Promise<void> {
+  await kv.set(`lm:outreach:suppress:${entry.value}`, entry);
+  await kv.sadd('lm:outreach:suppressions', entry.value);
 }

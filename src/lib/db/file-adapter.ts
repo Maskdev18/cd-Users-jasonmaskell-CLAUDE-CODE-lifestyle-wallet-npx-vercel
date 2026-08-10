@@ -10,6 +10,7 @@ import {
 import type { WalletUser } from '@/types/wallet';
 import type { AffiliateProfile, AffiliateReferral, AffiliateCommission, BusinessAffiliateProfile, BusinessReferral, BusinessCommission } from '@/types/affiliate';
 import type { WhitelistedPayee } from '@/types/compliance';
+import type { CreatorProspect, SuppressionEntry, OutreachPlatform } from '@/types/outreach';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 
@@ -341,4 +342,47 @@ export async function savePendingBizReferral(record: PendingBizReferral): Promis
 
 export async function getPendingBizReferralByWallet(walletUserId: string): Promise<PendingBizReferral | undefined> {
   return (await readCol<PendingBizReferral>('pending-biz-referrals')).find((r) => r.walletUserId === walletUserId);
+}
+
+// ─── Creator Outreach: Prospects ──────────────────────────────────────────────
+
+export async function getOutreachProspects(): Promise<CreatorProspect[]> {
+  return readCol<CreatorProspect>('outreach-prospects');
+}
+
+export async function getOutreachProspectById(id: string): Promise<CreatorProspect | undefined> {
+  return (await getOutreachProspects()).find((p) => p.id === id);
+}
+
+export async function getOutreachProspectByHandle(
+  platform: OutreachPlatform,
+  handle: string,
+): Promise<CreatorProspect | undefined> {
+  const h = handle.replace(/^@/, '').toLowerCase();
+  return (await getOutreachProspects()).find((p) => p.platform === platform && p.handle === h);
+}
+
+export async function saveOutreachProspect(prospect: CreatorProspect): Promise<void> {
+  const all = await getOutreachProspects();
+  const idx = all.findIndex((p) => p.id === prospect.id);
+  if (idx >= 0) all[idx] = prospect; else all.push(prospect);
+  await writeCol('outreach-prospects', all);
+}
+
+// ─── Creator Outreach: Suppression list ───────────────────────────────────────
+
+export async function getSuppressionEntries(): Promise<SuppressionEntry[]> {
+  return readCol<SuppressionEntry>('outreach-suppression');
+}
+
+export async function getSuppressionByValue(value: string): Promise<SuppressionEntry | undefined> {
+  const v = value.replace(/^@/, '').toLowerCase();
+  return (await getSuppressionEntries()).find((e) => e.value === v);
+}
+
+export async function saveSuppressionEntry(entry: SuppressionEntry): Promise<void> {
+  const all = await getSuppressionEntries();
+  const idx = all.findIndex((e) => e.value === entry.value);
+  if (idx >= 0) all[idx] = entry; else all.push(entry);
+  await writeCol('outreach-suppression', all);
 }
